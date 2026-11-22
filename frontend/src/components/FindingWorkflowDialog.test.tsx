@@ -9,6 +9,8 @@ const base = { orgId: "o1", orgName: "Synthetic org", role: "admin", ids: ["f1"]
 function routes(extra = {}) {
   return mockApi({ "GET /orgs/o1/findings/f1/workflow": () => row,
     "GET /orgs/o1/findings/f1/workflow/history": () => [],
+    "GET /orgs/o1/findings/f1/remediation-proof": () => ({ state: "not_submitted", blocked_reason: null }),
+    "GET /orgs/o1/findings/f1/observations": () => [],
     "GET /orgs/o1/members": () => ({ items: [{ id: "u1", name: "Owner", email: "owner@example.test", status: "active" }], total: 1 }), ...extra });
 }
 async function ready() { await waitFor(() => expect(screen.getByRole("button", { name: "Save workflow" })).toBeEnabled()); }
@@ -127,9 +129,10 @@ describe("Finding workflow", () => {
     expect(screen.getByRole("option", { name: "Clear risk review date" })).toBeDisabled();
     expect(screen.getByLabelText("Rationale or note")).toBeRequired();
   });
-  it("sends only explicit changes and the captured version", async () => {
+  it("sends only explicit changes and the captured version when current remediation proof is approved", async () => {
     let payload: unknown;
-    routes({ "PATCH /orgs/o1/findings/f1/workflow": (init: RequestInit) => { payload = JSON.parse(String(init.body)); return row; } });
+    routes({ "GET /orgs/o1/findings/f1/remediation-proof": () => ({ state: "approved", blocked_reason: null }),
+      "PATCH /orgs/o1/findings/f1/workflow": (init: RequestInit) => { payload = JSON.parse(String(init.body)); return row; } });
     render(<FindingWorkflowDialog {...base} />); await ready();
     await userEvent.selectOptions(screen.getByLabelText("New status"), "resolved");
     await userEvent.type(screen.getByLabelText("Rationale or note"), "Patched");
@@ -137,6 +140,38 @@ describe("Finding workflow", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save workflow" }));
     expect(payload).toEqual({ expected_version: 4, status: "resolved", rationale: "Patched", verification: "Retested" });
     expect(base.onSaved).toHaveBeenCalled();
+  });
+  it("explains the approved-proof requirement and records a selected triggering observation on reopen", async () => {
+    let payload: Record<string, unknown> = {};
+    const recorded = new Date().toISOString();
+    routes({
+      "GET /orgs/o1/findings/f1/workflow": () => ({ ...row, status: "resolved", updated_at: "2026-11-20T12:00:00Z" }),
+      "GET /orgs/o1/findings/f1/workflow/history": () => [{ id: "close", actor_label: "Admin", version: 4, created_at: "2026-11-20T12:00:00Z", rationale: "Closed", verification: null, before: { status: "open" }, after: { status: "resolved" } }],
+      "GET /orgs/o1/findings/f1/observations": () => [{ id: "observation-1", observed_at: recorded, recorded_at: recorded, source: "nessus", scan_id: "scan-12345678" }],
+      "PATCH /orgs/o1/findings/f1/workflow": (init: RequestInit) => { payload = JSON.parse(String(init.body)); return row; },
+    });
+    render(<FindingWorkflowDialog {...base} />); await ready();
+    expect(screen.getByRole("option", { name: "Mitigated" })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText("New status"), "open");
+    await userEvent.selectOptions(screen.getByLabelText("Triggering source observation"), "observation-1");
+    await userEvent.type(screen.getByLabelText("Rationale or note"), "Scanner found it again");
+    await userEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+    expect(payload).toMatchObject({ status: "open", triggering_observation_id: "observation-1" });
+  });
+  it("disables a bulk reopen when any closed finding needs its own triggering observation", async () => {
+    routes({ "GET /orgs/o1/findings/f2/workflow": () => ({ ...row, finding_id: "f2", status: "resolved", updated_at: "2026-11-20T12:00:00Z" }) });
+    render(<FindingWorkflowDialog {...base} ids={["f1", "f2"]} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Apply to 2 findings" })).toBeEnabled());
+    expect(screen.getByRole("option", { name: "Open" })).toBeDisabled();
+    expect(screen.getByText(/Reopen findings individually/)).toBeVisible();
+  });
+  it("explains why resolved cannot be saved without currently approved remediation proof", async () => {
+    routes(); render(<FindingWorkflowDialog {...base} />); await ready();
+    await userEvent.selectOptions(screen.getByLabelText("New status"), "resolved");
+    expect(screen.getByRole("status")).toHaveTextContent("current administrator-approved remediation proof");
+    await userEvent.type(screen.getByLabelText("Rationale or note"), "Retest complete");
+    await userEvent.click(screen.getByRole("button", { name: "Save workflow" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("administrator-approved remediation proof");
   });
   it("keeps viewer read-only and still displays history", async () => {
     routes(); render(<FindingWorkflowDialog {...base} role="viewer" />);

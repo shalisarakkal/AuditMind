@@ -20,7 +20,7 @@ from app.models.scan import Scan
 from app.services import archive_service
 from tests.conftest import requires_db
 from app.worker.runner import reap_stale
-from tests.helpers import first_org_id, member, register, run_worker, upload
+from tests.helpers import approve_remediation_proof, first_org_id, member, register, run_worker, upload
 
 pytestmark = requires_db
 
@@ -191,6 +191,7 @@ def test_restore_preserves_duplicate_with_remediation_history(client, admin, db_
     _, findings, _ = _setup(client, admin)
     original = next(f for f in _get(client, admin, "/findings")["items"] if f["category"] == "CVE-1")
     workflow_url = _url(admin, f"/findings/{original['id']}/workflow")
+    approve_remediation_proof(client, admin[0], _url(admin, "").rstrip("/"), original["id"])
     response = client.patch(workflow_url, headers=admin[0], json=dict(expected_version=0,
         status="mitigated", rationale="Applied compensating control", verification="Synthetic control retest"))
     assert response.status_code == 200, response.text
@@ -240,6 +241,7 @@ def test_restore_duplicate_null_identity_and_guards(client, admin, db_session, o
     assert created.status_code == 201,created.text
     identifier = created.json()["id"]
     if protected:
+        approve_remediation_proof(client, admin[0], _url(admin, "").rstrip("/"), identifier)
         edited = client.patch(_url(admin,f"/findings/{identifier}/workflow"),headers=admin[0],
             json={"expected_version":0,"status":"mitigated","rationale":"Preserve saved note","verification":"Synthetic retest"})
         assert edited.status_code == 200,edited.text

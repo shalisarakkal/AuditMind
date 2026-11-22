@@ -138,10 +138,10 @@ def test_stale_version_and_closed_workflow_do_not_write(client, proof):
     h, _, base, url, _ = proof
     assert submit(client, h, url).status_code == 200
     assert submit(client, h, url).status_code == 409
-    assert client.patch(base + "/workflow", headers=h, json=dict(expected_version=0, status="resolved", rationale="Legacy closure", verification="User assertion")).status_code == 200
+    assert client.patch(base + "/workflow", headers=h, json=dict(expected_version=0, status="resolved", rationale="Legacy closure", verification="User assertion")).status_code == 422
     data = client.get(url, headers=h).json()
-    assert data["state"] == "stale" and not data["can_submit"]
-    assert review(client, h, url, expected_workflow_version=1).status_code == 409
+    assert data["state"] == "pending" and data["can_submit"]
+    assert review(client, h, url).status_code == 200
 
 
 def test_database_immutability_owner_and_purge(client, db_session, proof):

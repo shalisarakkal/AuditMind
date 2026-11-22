@@ -1,5 +1,11 @@
 # Phase 4 changes and Chrome verification
 
+**Historical walkthrough:** This records the pre-PB-2.2 local synthetic workflow.
+Its Mitigated/Resolved steps used verification notes; the current workflow requires
+approved remediation proof and uses a source observation to reopen a closed finding.
+See [the current PB-2.2 contract](WORKFLOW_TRANSITIONS.md). Do not use this older
+walkthrough as current product instructions.
+
 ## One-click multi-file imports
 
 Drag/drop regression: after Assets/Findings controls finish loading, drag two
@@ -180,8 +186,10 @@ their name/email, set a due date and enter **Rationale or note**, then save.
 Searching alone does not assign anyone. Reopen the dialog: current values and
 **Latest rationale or note** should persist with author/time.
 
-Change status to **Mitigated**, supply rationale and **Verification note**, save
-and reopen. Verification is also required for Resolved/False positive transitions.
+At this historical checkpoint, Change status to **Mitigated**, supply rationale
+and **Verification note**, save and reopen. Current PB-2.2 behavior instead
+requires current approved remediation proof for Mitigated/Resolved. False positive
+requires a rationale; reopening a closed finding requires a new source observation.
 Blank rationale should block any submission. Saved notes are assertions, not
 automatic evidence qualification; workflow status does not rewrite saved reports
 or change deterministic scores.

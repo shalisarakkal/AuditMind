@@ -1,10 +1,6 @@
 # AuditMind AI
 
-Verified application baseline: `e4c7488` ? all four hosted Linux CI jobs passed
-in [run 43144443993](https://github.com/shalisarakkal/AuditMind/actions/runs/43144443993); preceding suppression/retained-source delivery `f97a4fb`
-passed in [run 43129300797](https://github.com/shalisarakkal/AuditMind/actions/runs/43129300797). Migration 0050 is locally activated. Unchanged
-evidence draft saves preserve versions and audit history.
-[Current status and remaining work](docs/PROJECT_STATUS_AND_NEXT_STEPS.md).
+Current local application baseline: PB-2.1 remediation proof review is implemented in `702ef03`, passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/44825416468), and is activated locally at schema 0062 after a verified backup. PB-2.2 workflow transition enforcement is delivered; PB-2.3 remediation work queues are next. See [current status and next work](docs/PROJECT_STATUS_AND_NEXT_STEPS.md). Earlier delivery and migration checkpoints are documented below and in the linked feature records.
 
 
 Current-risk scoring: [verified status-aware policy and Dashboard tabs](docs/STATUS_AWARE_SCORING.md).
@@ -25,7 +21,7 @@ Optional [stored Dashboard snapshots](docs/DASHBOARD_SNAPSHOTS.md) provide
 scheduled background refresh and a per-organization Refresh dashboard action,
 with live evidence-validity checks, a one-hour Platform default and optional
 organization-admin interval overrides. Run migrations through the current head
-before using the updated worker.
+before using the updated worker; the local application is currently at schema 0062.
 
 Background processing: [worker configuration and current rollout hold](docs/WORKER_POOL.md).
 Keep normal/demo processing serial while validating single-organization use.

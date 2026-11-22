@@ -4,7 +4,7 @@ import { DIALOG_FOOTER, DIALOG_NEUTRAL, DIALOG_PRIMARY, DIALOG_ICON } from "./Di
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/apiClient";
 import { useApi } from "@/lib/useApi";
-import { browserTimezone, formatDeadline, changedWorkflowFields, historyValue, WORKFLOW_LABELS, WORKFLOW_OPTIONS, type Workflow, type WorkflowHistory } from "@/lib/findingWorkflow";
+import { browserTimezone, formatDeadline, changedWorkflowFields, historyValue, transitionReason, WORKFLOW_LABELS, WORKFLOW_OPTIONS, type Workflow, type WorkflowHistory, type WorkflowStatus } from "@/lib/findingWorkflow";
 import { formatDateTime } from "@/lib/domain";
 import { useDebounced } from "@/lib/useDebounced";
 import FindingReference from "./FindingReference";
@@ -32,6 +32,7 @@ export default function FindingWorkflowDialog({ orgId, orgName, role, ids, names
   const [error, setError] = useState<string | null>(null);
   const [needsReload, setNeedsReload] = useState(false);
   const [status, setStatus] = useState("");
+  const [triggeringObservationId, setTriggeringObservationId] = useState("");
   const [assignee, setAssignee] = useState("keep");
   const [selectedAssigneeLabel, setSelectedAssigneeLabel] = useState("");
   const [dueMode, setDueMode] = useState("keep");
@@ -55,6 +56,25 @@ export default function FindingWorkflowDialog({ orgId, orgName, role, ids, names
     ? `/orgs/${orgId}/members?limit=50&offset=${memberOffset}&q=${encodeURIComponent(settledMemberSearch)}&search_scope=identity&status=active&status=locked&status=must_change_password` : null);
   const history = useApi<WorkflowHistory[]>(ids.length === 1
     ? `/orgs/${orgId}/findings/${ids[0]}/workflow/history?limit=20&offset=${historyOffset}` : null);
+  const remediationProof = useApi<{ state: string; blocked_reason?: string | null }>(ids.length === 1
+    ? `/orgs/${orgId}/findings/${ids[0]}/remediation-proof` : null);
+  const observations = useApi<{ id: string; observed_at: string | null; recorded_at: string; source: string; scan_id: string | null }[]>(ids.length === 1
+    ? `/orgs/${orgId}/findings/${ids[0]}/observations?limit=100` : null);
+  const current = snapshots.length === 1 ? snapshots[0] : null;
+  const lastClosedAt = current ? current.last_closed_at ?? history.data?.find(entry => entry.before.status !== entry.after.status
+    && ["mitigated", "resolved", "false_positive"].includes(entry.after.status ?? ""))?.created_at ?? current.updated_at : null;
+  const eligibleObservations = (observations.data ?? []).filter(item => !lastClosedAt || Date.parse(item.recorded_at) > Date.parse(lastClosedAt));
+  const transitionHelp = current && status ? transitionReason(current.status, status as WorkflowStatus,
+    remediationProof.data?.state === "approved", !!triggeringObservationId, ids.length > 1,
+    remediationProof.data?.blocked_reason ?? (remediationProof.error ? `Could not check remediation proof: ${remediationProof.error}` : null)) : null;
+  const bulkReopenHelp = ids.length > 1 && status === "open" && snapshots.some(row => ["mitigated", "resolved", "false_positive"].includes(row.status))
+    ? "Reopen findings individually and select each triggering source observation." : null;
+  const transitionError = transitionHelp || bulkReopenHelp;
+  const unavailableStatusTransitions = WORKFLOW_OPTIONS.filter(option => role === "admin" || option.value !== "accepted_risk")
+    .map(option => ({ label: option.label, reason: current
+      ? transitionReason(current.status, option.value as WorkflowStatus, true, true, false)
+      : snapshots.map(row => transitionReason(row.status, option.value as WorkflowStatus, true, true, true)).find(Boolean) }))
+    .filter(item => item.reason);
 
   useEffect(() => {
     const element = dialog.current!;
@@ -84,9 +104,11 @@ export default function FindingWorkflowDialog({ orgId, orgName, role, ids, names
     event.preventDefault();
     if (!writer || inFlight.current || loading || loadError || needsReload || reviewError) return;
     if (!rationale.trim()) { setError("Provide a rationale or note."); return; }
+    if (transitionError) { setError(transitionError); return; }
     if (!notesOnly && (dueMode === "set" || reviewMode === "set") && !entryTimezone) { setError("Could not detect your browser timezone. Check browser settings before setting a deadline."); return; }
     const patch: Record<string, unknown> = { rationale: rationale.trim() };
     if (verification.trim()) patch.verification = verification.trim();
+    if (triggeringObservationId) patch.triggering_observation_id = triggeringObservationId;
     if (!notesOnly) {
       if (status) patch.status = status;
       if (assignee !== "keep") patch.assignee_id = assignee === "clear" ? null : assignee;
@@ -149,7 +171,15 @@ export default function FindingWorkflowDialog({ orgId, orgName, role, ids, names
       <fieldset disabled={busy || loading || !!loadError || needsReload} className="space-y-3">
         <legend className="sr-only">Workflow changes</legend>
         {notesOnly ? <p>Accepted-risk findings: auditors may add notes only. Ask an organization admin to change workflow fields.</p> : <>
-          <label className="block text-sm">New status<select aria-label="New status" className={control} value={status} onChange={e => setStatus(e.target.value)}><option value="">Keep current status</option>{WORKFLOW_OPTIONS.filter(option => role === "admin" || option.value !== "accepted_risk").map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          <label className="block text-sm">New status<select aria-label="New status" className={control} value={status} onChange={e => { setStatus(e.target.value); setTriggeringObservationId(""); }}><option value="">Keep current status</option>{WORKFLOW_OPTIONS.filter(option => role === "admin" || option.value !== "accepted_risk").map(option => {
+            const invalid = current ? transitionReason(current.status, option.value as WorkflowStatus, true, true, false)
+              : snapshots.map(row => transitionReason(row.status, option.value as WorkflowStatus, true, true, true)).find(Boolean);
+            return <option key={option.value} value={option.value} disabled={!!invalid}>{option.label}</option>;
+          })}</select></label>
+          {unavailableStatusTransitions.length > 0 && <p className="text-xs text-white/70">Unavailable transition choices: {unavailableStatusTransitions.map(item => `${item.label}: ${item.reason}`).join("; ")}</p>}
+          {status && transitionError && <p role="status" className="text-sm text-amber-200">{transitionError}</p>}
+          {status && (status === "mitigated" || status === "resolved") && ids.length > 1 && <p role="status" className="text-sm text-amber-200">Every selected finding must have current approved remediation proof and a valid evidence reference. The API checks each finding before applying the batch.</p>}
+          {current && ["mitigated", "resolved", "false_positive"].includes(current.status) && status === "open" && ids.length === 1 && <label className="block text-sm">Triggering source observation<select aria-label="Triggering source observation" className={control} required value={triggeringObservationId} onChange={e => setTriggeringObservationId(e.target.value)}><option value="">Select an observation recorded after closure</option>{eligibleObservations.map(item => <option key={item.id} value={item.id}>{item.source} · {formatDateTime(item.recorded_at)}{item.scan_id ? ` · scan ${item.scan_id.slice(0, 8)}` : ""}</option>)}</select>{observations.loading && <span role="status">Loading source observations…</span>}{observations.error && <span role="alert">Could not load source observations: {observations.error}</span>}</label>}
           <label className="block text-sm">Find assignee<input aria-describedby={`${heading}-assignee-help`} className={control} value={memberSearch} onChange={e => { setMemberSearch(e.target.value); setMemberOffset(0); }} /></label>
           <p id={`${heading}-assignee-help`} className="text-xs text-white/70">Search organization members by name or email, then choose an Assignee below. Searching alone does not change the assignment.</p>
           {members.error && <p role="alert">Could not load assignees: {members.error} <button type="button" className="text-cyan underline" onClick={members.reload}>Retry assignees</button></p>}
@@ -173,7 +203,7 @@ export default function FindingWorkflowDialog({ orgId, orgName, role, ids, names
         <label className="block text-sm">Add rationale or note<textarea aria-label="Rationale or note" className={control} required maxLength={2000} value={rationale} onChange={e => setRationale(e.target.value)} /></label>
         <p className="text-xs text-white/70">Required for audit traceability. These empty fields add a new entry; saved notes are in Workflow history.</p>
         <label className="block text-sm">Add verification note<textarea aria-label="Verification note" className={control} maxLength={2000} value={verification} onChange={e => setVerification(e.target.value)} /></label>
-        <p className="text-xs text-white/70">Deadline dates include the entire selected day and cannot precede the finding's creation date. Keep preserves saved deadlines. Accepted risk requires an admin and an unexpired review deadline; today is allowed. Mitigated, Resolved and False positive transitions require verification.</p>
+        <p className="text-xs text-white/70">Deadline dates include the entire selected day and cannot precede the finding's creation date. Keep preserves saved deadlines. Accepted risk requires an admin and an unexpired review deadline; today is allowed. Mitigated and Resolved require current administrator-approved remediation proof. False positive requires a rationale. Reopening a closed finding records the new source observation that triggered it.</p>
       </fieldset>
     </form>}
     {ids.length === 1 && <section id={`${heading}-history`} tabIndex={-1} aria-label="Workflow history" className="mt-5 border-t border-white/15 pt-3">
@@ -182,6 +212,7 @@ export default function FindingWorkflowDialog({ orgId, orgName, role, ids, names
         <p>{entry.actor_label} · {formatDateTime(entry.created_at)} · Version {entry.version}</p>
         <p className="whitespace-pre-wrap break-words"><span className="font-semibold">Rationale or note: </span>{entry.rationale}</p>{entry.verification && <p className="whitespace-pre-wrap break-words"><span className="font-semibold">Verification note: </span>{entry.verification}</p>}
         {changedWorkflowFields(entry).length ? <details><summary>Recorded changes</summary><dl>{changedWorkflowFields(entry).map(key => <div key={key} className="break-words"><dt className="inline">{key === "assignee_id" ? "Assignee" : key.replaceAll("_", " ")}: </dt><dd className="inline">{historyValue(entry, "before", key)} → {historyValue(entry, "after", key)}</dd></div>)}</dl></details> : <p className="text-xs text-white/70">Note added — no workflow fields changed.</p>}
+        {!!entry.after.transition && <p className="mt-2 text-xs text-white/80">{entry.after.transition.triggering_observation ? `Reopened by source observation ${entry.after.transition.triggering_observation.id} (${entry.after.transition.triggering_observation.source}, recorded ${formatDateTime(entry.after.transition.triggering_observation.recorded_at)}).` : entry.after.transition.evidence_reference ? `Transition used approved remediation proof v${entry.after.transition.proof_version}: ${entry.after.transition.evidence_reference}` : "Transition recorded."}</p>}
       </li>)}</ol> : <p className="text-sm text-white/70">No workflow history yet.</p>}
       <div className="mt-3 flex gap-4 text-sm"><button type="button" disabled={busy || history.loading || historyOffset === 0} onClick={() => setHistoryOffset(v => v - 20)}>Newer history</button><button type="button" disabled={busy || history.loading || (history.data?.length ?? 0) < 20} onClick={() => setHistoryOffset(v => v + 20)}>Older history</button></div>
     </section>}

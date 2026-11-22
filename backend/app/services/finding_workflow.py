@@ -7,6 +7,7 @@ from app.models.archive import ArchiveBatch
 from app.models.enums import ArchiveState, UserRole
 from app.models.finding import Finding
 from app.models.finding_history import FindingHistory
+from app.models.finding_observation import FindingObservation
 from app.models.membership import OrgMembership
 from app.models.user import User
 from app.schemas.finding_workflow import HistoryRead, SavedWorkflowNote, WorkflowRead
@@ -14,6 +15,46 @@ from app.services.events import actor_label, record_event
 from app.services.knowledge_service import KnowledgeError, require_active_org
 from app.services.org_lock import lock_org_jobs
 from app.services.workflow_deadlines import DEADLINE_TIMEZONE, deadline_expiry, deadline_now
+
+_CLOSED_STATUSES = {"mitigated", "resolved", "false_positive"}
+_ALLOWED_TRANSITIONS = {
+    "open": {"accepted_risk", "mitigated", "resolved", "false_positive"},
+    # New closure evidence is accepted only while Open; return to Open first
+    # when a new closure decision is needed after acceptance or mitigation.
+    "accepted_risk": {"open", "false_positive"},
+    "mitigated": {"open", "accepted_risk", "false_positive"},
+    "resolved": {"open"},
+    "false_positive": {"open"},
+}
+
+
+def _current_approved_remediation_proof(db, finding):
+    from app.services.remediation_proof import _current, _latest, _ready
+    _ready(db)
+    latest = _latest(db, finding.org_id, finding.id)
+    return latest if latest and latest.state == "approved" and _current(db, finding, latest) else None
+
+
+def _reopen_observation(db, finding, observation_id):
+    if observation_id is None:
+        raise HTTPException(422, "Reopening requires the new source observation that triggered it")
+    observation = db.scalar(select(FindingObservation).where(
+        FindingObservation.id == observation_id,
+        FindingObservation.org_id == finding.org_id,
+        FindingObservation.finding_id == finding.id))
+    if observation is None:
+        raise HTTPException(422, "Triggering observation must belong to this finding and organization")
+    closed = db.scalar(select(FindingHistory).where(
+        FindingHistory.org_id == finding.org_id, FindingHistory.finding_id == finding.id,
+        FindingHistory.before["status"].astext != FindingHistory.after["status"].astext,
+        FindingHistory.after["status"].astext.in_(tuple(_CLOSED_STATUSES)))
+        .order_by(FindingHistory.version.desc()).limit(1))
+    closed_at = closed.created_at if closed else finding.workflow_updated_at
+    if closed_at is None or observation.recorded_at <= closed_at:
+        raise HTTPException(422, "Triggering observation must be recorded after the finding was closed")
+    return dict(id=str(observation.id), observed_at=observation.observed_at.isoformat() if observation.observed_at else None,
+        recorded_at=observation.recorded_at.isoformat(), scan_id=str(observation.scan_id) if observation.scan_id else None,
+        import_id=str(observation.import_id), source=observation.source)
 
 
 def get_finding(db, org_id, finding_id):
@@ -36,6 +77,11 @@ def read_workflow(db, finding):
         FindingHistory.finding_id == finding.id).order_by(FindingHistory.version.desc()).limit(1)
     latest = db.scalar(history)
     verified = db.scalar(history.where(FindingHistory.verification.is_not(None), FindingHistory.verification != ""))
+    last_closed_at = db.scalar(select(FindingHistory.created_at).where(
+        FindingHistory.org_id == finding.org_id, FindingHistory.finding_id == finding.id,
+        FindingHistory.before["status"].astext != FindingHistory.after["status"].astext,
+        FindingHistory.after["status"].astext.in_(tuple(_CLOSED_STATUSES)))
+        .order_by(FindingHistory.version.desc()).limit(1))
     state = _state(finding)
     def note(entry, field):
         return SavedWorkflowNote(text=getattr(entry, field), actor_label=entry.actor_label,
@@ -44,7 +90,8 @@ def read_workflow(db, finding):
         version=finding.workflow_version, assignee_id=finding.assignee_id,
         assignee_available=label is not None, assignee_label=label,
         due_date=finding.due_date, risk_review_date=finding.risk_review_date,
-        updated_at=finding.workflow_updated_at, latest_rationale=note(latest, "rationale"),
+        updated_at=finding.workflow_updated_at, last_closed_at=last_closed_at,
+        latest_rationale=note(latest, "rationale"),
         latest_verification=note(verified, "verification"), **{
             key: state[key] for key in ("due_timezone", "due_expires_at", "risk_review_timezone", "risk_review_expires_at")})
 
@@ -98,7 +145,7 @@ def update_workflows(db, org_id, membership, targets, patch):
             ArchiveBatch.item_id.in_(affected), ArchiveBatch.state == ArchiveState.archiving).limit(1)):
         raise HTTPException(409, "An affected item is being archived")
     versions = {t.finding_id: t.expected_version for t in targets}
-    changes = patch.model_dump(exclude_unset=True, exclude={"rationale", "verification", "expected_version", "deadline_timezone"})
+    changes = patch.model_dump(exclude_unset=True, exclude={"rationale", "verification", "expected_version", "deadline_timezone", "triggering_observation_id"})
     if "assignee_id" in changes and changes["assignee_id"] is not None:
         # Membership and user locks prevent removal/deactivation racing validation.
         eligible = db.scalar(select(OrgMembership).where(OrgMembership.org_id == org_id,
@@ -131,6 +178,22 @@ def update_workflows(db, org_id, membership, targets, patch):
                 after[f"{prefix}_timezone"] = zone
                 after[f"{prefix}_expires_at"] = expires.isoformat() if expires else None
         changed = before != after
+        transition = None
+        if before["status"] != after["status"]:
+            if after["status"] not in _ALLOWED_TRANSITIONS[before["status"]]:
+                raise HTTPException(422, f"Transition from {before['status'].replace('_', ' ')} to {after['status'].replace('_', ' ')} is not allowed")
+            if after["status"] in ("mitigated", "resolved"):
+                proof = _current_approved_remediation_proof(db, finding)
+                if proof is None:
+                    raise HTTPException(422, "Mitigated or Resolved requires current approved remediation proof with a valid evidence reference")
+                transition = dict(evidence_reference=proof.source_reference, proof_version=proof.version,
+                    proof_review_state=proof.state, proof_observed_at=proof.observed_at.isoformat())
+            if after["status"] == "false_positive" and not patch.rationale.strip():
+                raise HTTPException(422, "False positive requires a rationale")
+            if before["status"] in _CLOSED_STATUSES and after["status"] == "open":
+                transition = {"triggering_observation": _reopen_observation(db, finding, patch.triggering_observation_id)}
+            elif patch.triggering_observation_id is not None:
+                raise HTTPException(422, "Triggering observation is only valid when reopening a closed finding")
         if (changed or "status" in changes) and "accepted_risk" in (before["status"], after["status"]):
             if current.role != UserRole.admin:
                 raise HTTPException(403, "Risk acceptance changes require an organization admin")
@@ -143,10 +206,11 @@ def update_workflows(db, org_id, membership, targets, patch):
             after["risk_review_date"] = None
             after["risk_review_timezone"] = None
             after["risk_review_expires_at"] = None
-        if before["status"] != after["status"] and after["status"] in ("mitigated", "resolved", "false_positive") and not patch.verification:
-            raise HTTPException(422, "This transition requires a verification note")
-        prepared.append((finding, before, after))
-    for finding, before, after in prepared:
+        reopening = before["status"] in _CLOSED_STATUSES and after["status"] == "open"
+        if patch.triggering_observation_id is not None and not reopening:
+            raise HTTPException(422, "Triggering observation is only valid when reopening a closed finding")
+        prepared.append((finding, before, after, transition))
+    for finding, before, after, transition in prepared:
         # Rationale alone is an explicit appended note; version makes retries detectably stale.
         if before == after and changes:
             continue
@@ -160,10 +224,11 @@ def update_workflows(db, org_id, membership, targets, patch):
             setattr(finding, f"{prefix}_expires_at", datetime.fromisoformat(value) if value else None)
         finding.workflow_version += 1
         finding.workflow_updated_at = datetime.now(timezone.utc)
+        history_after = {**after, **({"transition": transition} if transition else {})}
         db.add(FindingHistory(org_id=org_id, finding_id=finding.id, actor_id=current.user_id,
             actor_label=actor_label(current.user)[:255], version=finding.workflow_version,
             before={**before, "assignee_label": assignee_label(db, org_id, UUID(before["assignee_id"])) if before["assignee_id"] else None},
-            after={**after, "assignee_label": assignee_label(db, org_id, UUID(after["assignee_id"])) if after["assignee_id"] else None},
+            after={**history_after, "assignee_label": assignee_label(db, org_id, UUID(after["assignee_id"])) if after["assignee_id"] else None},
             rationale=patch.rationale, verification=patch.verification))
         record_event(db, "finding_workflow_changed", org_id=org_id, actor=current.user,
             item=str(finding.id), details=dict(finding_id=str(finding.id), version=finding.workflow_version,

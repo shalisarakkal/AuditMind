@@ -10,7 +10,7 @@ from app.models.finding import Finding
 from app.models.finding_observation import FindingObservation
 from app.models.scan import Scan
 from tests.conftest import requires_db
-from tests.helpers import FIXTURES, first_org_id, member, register, run_worker, upload
+from tests.helpers import FIXTURES, approve_remediation_proof, first_org_id, member, register, run_worker, upload
 
 pytestmark = requires_db
 
@@ -42,6 +42,7 @@ def test_repeated_changed_and_same_file_occurrences_preserve_workflow(client, ow
     finding = db_session.query(Finding).one()
     finding_id = finding.id
     url = f"/api/v1/orgs/{owner[1]}/findings/{finding.id}/workflow"
+    approve_remediation_proof(client, owner[0], f"/api/v1/orgs/{owner[1]}", str(finding.id))
     response = client.patch(url, headers=owner[0], json={"expected_version": 0,
         "status": "mitigated", "rationale": "Patched", "verification": "Verified"})
     assert response.status_code == 200, response.text

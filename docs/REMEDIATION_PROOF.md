@@ -63,12 +63,12 @@ refuses retained proof data until it is exported and explicitly reviewed.
 
 ## Scope remaining after this increment
 
-PB-2.1 is bounded to references and existing knowledge versions. New binary
+PB-2.1 was bounded to references and existing knowledge versions. New binary
 artifact workflows and group-scoped remediation proof remain future work.
-PB-2.2 will define/configure transition enforcement before this ledger can
-authorize workflow closure. Existing legacy transitions remain user assertions;
-proof approval must not be treated as automatic closure, remediation success,
-compliance certification or risk exclusion.
+PB-2.2 now requires current approved remediation proof and its reference for
+Mitigated/Resolved transitions, while keeping proof review separate from the
+explicit workflow decision. Proof approval is not automatic closure, remediation
+success, compliance certification or scoring exclusion.
 
 Hosted CI passed for exact implementation commit `702ef03`, and the local demo's
 backup, migration and service activation are complete. Other deployments need

@@ -7,7 +7,7 @@ from app.models.finding import Finding
 from app.services import status_scoring
 from app.services.scoring_service import count_org_findings
 from tests.conftest import requires_db
-from tests.helpers import register, first_org_id, member
+from tests.helpers import approve_remediation_proof, register, first_org_id, member
 
 pytestmark = requires_db
 
@@ -25,6 +25,8 @@ def prepared(client):
 
 def approve(client, prepared, status="resolved"):
     headers, org, base, identifier = prepared
+    if status in ("resolved", "mitigated"):
+        approve_remediation_proof(client, headers, base, identifier)
     response = client.patch(f"{base}/findings/{identifier}/workflow", headers=headers,
         json=dict(expected_version=0, status=status, rationale="Reviewed", verification="Old note"))
     assert response.status_code == 200, response.text
@@ -103,7 +105,7 @@ def test_notes_are_not_approval(client, prepared):
     headers, _, base, identifier = prepared
     response = client.patch(f"{base}/findings/{identifier}/workflow", headers=headers,
         json=dict(expected_version=0, status="resolved", rationale="Reviewed", verification="Free text"))
-    assert response.status_code == 200
+    assert response.status_code == 422
     dashboard = client.get(base+"/dashboard", headers=headers).json()
     assert dashboard["status_scoring"]["excluded_findings"] == 0
 
@@ -121,17 +123,23 @@ def test_roles_and_tenant_isolation(client, prepared):
     assert client.get(endpoint, headers=other).status_code == 403
 
 
-def test_nonstatus_edit_preserves_but_reopening_invalidates(client, prepared):
-    headers, _, base, identifier = prepared
+def test_nonstatus_edit_preserves_but_reopening_invalidates(client, db_session, prepared):
+    headers, org, base, identifier = prepared
     endpoint, _, _ = approve(client, prepared)
     workflow = f"{base}/findings/{identifier}/workflow"
     response = client.patch(workflow, headers=headers, json=dict(expected_version=1, rationale="Assignment review"))
     assert response.status_code == 200
     assert client.get(endpoint, headers=headers).json()["eligible_for_exclusion"]
-    for version, status in ((2, "open"), (3, "resolved")):
-        response = client.patch(workflow, headers=headers,
-            json=dict(expected_version=version, status=status, rationale="Status changed", verification="New review"))
-        assert response.status_code == 200, response.text
+    from app.models.finding_observation import FindingObservation
+    from uuid import uuid4
+    observation = FindingObservation(id=uuid4(), org_id=UUID(org), finding_id=UUID(identifier), import_id=uuid4(),
+        scan_id=None, occurrence=1, source_row=1, source="manual", scan_type="findings",
+        recorded_at=datetime.now(timezone.utc)+timedelta(seconds=2), asset_identity={}, source_identity={},
+        reconciliation_eligible=False, ineligibility_reasons=[], payload={})
+    db_session.add(observation); db_session.commit()
+    response = client.patch(workflow, headers=headers, json=dict(expected_version=2, status="open",
+        triggering_observation_id=str(observation.id), rationale="New scanner observation"))
+    assert response.status_code == 200, response.text
     assert client.get(endpoint, headers=headers).json()["eligible_for_exclusion"] is False
 
 
@@ -228,6 +236,7 @@ def test_evidence_submission_does_not_wait_for_import_fk_or_source_revision(clie
     from sqlalchemy.orm import Session
     from app.models.finding_observation import FindingObservation
     headers, org, base, identifier = prepared
+    approve_remediation_proof(client, headers, base, identifier)
     response = client.patch(f"{base}/findings/{identifier}/workflow", headers=headers,
         json=dict(expected_version=0, status="resolved", rationale="Retest", verification="Retest"))
     assert response.status_code == 200

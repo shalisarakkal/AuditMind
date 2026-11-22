@@ -1,6 +1,7 @@
 """Shared helpers for integration tests (use with the `client` fixture)."""
 
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
@@ -31,6 +32,21 @@ def member(client: TestClient, admin_headers: dict[str, str], org_id: str, role:
     )
     assert resp.status_code == 201, resp.text
     return headers
+
+
+def approve_remediation_proof(client: TestClient, headers: dict[str, str], base: str, finding_id: str,
+        *, workflow_version: int = 0, proof_version: int = 0) -> None:
+    """Create a current, administrator-approved PB-2.1 proof for transition tests."""
+    now = datetime.now(timezone.utc)
+    path = f"{base}/findings/{finding_id}/remediation-proof"
+    submitted = client.post(path, headers=headers, json=dict(expected_version=proof_version,
+        expected_workflow_version=workflow_version, source_reference="https://evidence.example.test/retest",
+        observed_at=(now - timedelta(hours=1)).isoformat(), note="Synthetic retest evidence"))
+    assert submitted.status_code == 200, submitted.text
+    reviewed = client.post(path + "/review", headers=headers, json=dict(expected_version=proof_version + 1,
+        expected_workflow_version=workflow_version, decision="approved", evidence_reviewed=True,
+        self_review_acknowledged=True, note="Reviewed synthetic evidence"))
+    assert reviewed.status_code == 200, reviewed.text
 
 
 def upload(

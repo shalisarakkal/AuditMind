@@ -19,9 +19,13 @@ def submission(client,db,n):
     apply(db,n);db.commit()
     finding_id=str(n['source'].finding_id)
     path=n['base']+'/findings/'+finding_id
-    response=client.patch(path+'/workflow',headers=n['headers'],json=dict(expected_version=0,
-        status='resolved',rationale='Synthetic group retest',verification='Both members reviewed'))
-    assert response.status_code==200,response.text
+    # This file validates the independent group-scoring evidence contract.
+    # Group-scoped remediation proof is not supported by PB-2.1, so seed its
+    # pre-existing workflow state directly rather than bypassing PB-2.2 in API.
+    finding=db.get(Finding,n['source'].finding_id)
+    from datetime import datetime,timezone
+    finding.workflow_status='resolved';finding.workflow_version=1;finding.workflow_updated_at=datetime.now(timezone.utc)
+    db.commit()
     instant=datetime.now(timezone.utc)
     response=client.post(path+'/risk-verification',headers=n['headers'],json=dict(expected_version=0,
         expected_workflow_version=1,source_reference='https://evidence.example/group',
@@ -90,7 +94,15 @@ def test_assignment_note_preserves_group_approval_but_reopening_invalidates(clie
     response=client.patch(path,headers=native['headers'],json=dict(expected_version=1,rationale='Assignment-only note'))
     assert response.status_code==200,response.text
     assert client.get(endpoint,headers=native['headers']).json()['eligible_for_exclusion'] is True
-    response=client.patch(path,headers=native['headers'],json=dict(expected_version=2,status='open',rationale='Retest failed'))
+    from app.models.finding_observation import FindingObservation
+    import uuid
+    observation=FindingObservation(id=uuid.uuid4(),org_id=native['org'],finding_id=native['source'].finding_id,
+        import_id=uuid.uuid4(),scan_id=None,occurrence=99,source_row=99,source='review-test',scan_type='generic_findings_import',
+        recorded_at=datetime.now(timezone.utc)+timedelta(seconds=2),asset_identity={},source_identity={},
+        reconciliation_eligible=False,ineligibility_reasons=['unstable_identity'],payload={})
+    db_session.add(observation);db_session.commit()
+    response=client.patch(path,headers=native['headers'],json=dict(expected_version=2,status='open',
+        triggering_observation_id=str(observation.id),rationale='Retest failed'))
     assert response.status_code==200,response.text
     assert client.get(endpoint,headers=native['headers']).json()['eligible_for_exclusion'] is False
 

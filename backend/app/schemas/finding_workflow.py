@@ -11,6 +11,7 @@ WorkflowStatus = Literal["open", "accepted_risk", "mitigated", "resolved", "fals
 class WorkflowPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: WorkflowStatus | None = None
+    triggering_observation_id: UUID | None = None
     assignee_id: UUID | None = None
     due_date: date | None = None
     risk_review_date: date | None = None
@@ -39,6 +40,8 @@ class WorkflowPatch(BaseModel):
         if "deadline_timezone" in self.model_fields_set and (self.deadline_timezone is None or not any(
             name in self.model_fields_set and getattr(self, name) is not None for name in ("due_date", "risk_review_date"))):
             raise ValueError("Timezone requires an explicitly set deadline date")
+        if "triggering_observation_id" in self.model_fields_set and self.triggering_observation_id is None:
+            raise ValueError("Triggering observation cannot be null")
         return self
 
 
@@ -80,6 +83,7 @@ class WorkflowRead(BaseModel):
     due_date: date | None
     risk_review_date: date | None
     updated_at: datetime | None
+    last_closed_at: datetime | None = None
     latest_rationale: SavedWorkflowNote | None = None
     latest_verification: SavedWorkflowNote | None = None
     due_timezone: str | None = None

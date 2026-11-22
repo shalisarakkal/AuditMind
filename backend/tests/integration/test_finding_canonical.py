@@ -11,7 +11,7 @@ from app.models.finding_observation import FindingObservation
 from app.models.finding_identity_binding import IdentityTool
 from app.models.scan import Scan
 from tests.conftest import requires_db
-from tests.helpers import member, register
+from tests.helpers import approve_remediation_proof, member, register
 from tests.integration.test_identity_bindings import prepared  # noqa: F401
 from tests.integration.test_identity_comparison import pair  # noqa: F401
 
@@ -28,6 +28,7 @@ def conflict(client, db_session, pair):
     target.finding_id = separate.id; db_session.commit()
     path = f"{base}/findings/{separate.id}/observations/{target.id}/identity-binding"
     assert client.put(path, headers=h, json=binding).status_code == 200
+    approve_remediation_proof(client, h, base, str(target.finding_id))
     for finding_id, values in ((source.finding_id, dict(rationale="Earlier independent rationale")),
             (target.finding_id, dict(status="resolved", rationale="Later independent rationale", verification="Source verification assertion"))):
         response = client.patch(f"{base}/findings/{finding_id}/workflow", headers=h, json=dict(expected_version=0, **values))

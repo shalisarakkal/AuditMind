@@ -4,6 +4,10 @@
 scoring integration is not approved.** Phase 3
 local-testing closure remains unchanged. See [validation](PHASE4_VALIDATION.md).
 
+**Historical design checkpoint:** Its transition-verification requirements below
+describe the pre-PB-2.2 workflow. The current proof-backed transition and reopening
+contract is documented in [PB-2.2](WORKFLOW_TRANSITIONS.md).
+
 26 October deadline clarification: newly set due/review dates must include or
 follow the finding's creation instant when interpreted as an inclusive day in
 the entering browser's timezone. Today is valid. Accepted-risk review deadlines
@@ -296,14 +300,16 @@ JSON snapshots capture assignee labels without changing state/version comparison
 legacy labels resolve only active same-org members, falling back to unavailable.
 No historical backfill or migration is required. Technical UUIDs stay expandable.
 
-Mandatory-rationale policy is unchanged: every submission requires a rationale;
-Mitigated/Resolved/False positive transitions additionally require verification.
+At this historical checkpoint, every submission required a rationale and
+Mitigated/Resolved/False positive transitions additionally required verification.
+PB-2.2 supersedes this transition policy: current approved remediation proof is
+required for Mitigated/Resolved; False positive requires a rationale.
 **Proposed, not implemented:** optional rationale for assignment-only/date-only
 edits, while retaining required rationale for status changes and note-only entries.
 That policy requires separate contract approval, backend validation changes and
 unit/integration/browser regressions. No optional-note behavior is claimed here.
 
-The first backend increment uses admin-only risk-acceptance edits (including
+The first backend increment used admin-only risk-acceptance edits (including
 assignment/date changes while accepted), required transition verification notes,
 future UTC risk-review dates, unchanged scoring and all-or-nothing 100-item bulk
 requests. Auditors may append notes on accepted-risk findings, not change their

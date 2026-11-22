@@ -1,6 +1,6 @@
 # AuditMind Product Backlog
 
-## Current delivery and next work - 20 November 2026
+## Current delivery and next work - 21 November 2026
 
 | Scope | Current status |
 | --- | --- |
@@ -9,7 +9,7 @@
 | Hosted verification | PB-1.5 implementation `e7546a7`: [all four Linux CI jobs passed](https://github.com/shalisarakkal/AuditMind/actions/runs/43906412468). PB-2.1 implementation `702ef03`: [all four hosted CI jobs passed](https://github.com/shalisarakkal/AuditMind/actions/runs/44825416468). |
 | Local activation | Local application is now at schema `0062`. A fresh custom-format pre-activation backup passed archive/revision/SHA-256 checks; inventory remains 6 organizations, 5,608,732 assets, 5,961,209 findings and 64 scans. Services rebuilt/restarted; API, readiness, login and authentication options return HTTP 200. New proof ledger is empty; other environments need separate coordination. |
 | PB-1.3 remaining scope | Additional reviewed source mappings, group payload publication and automatic reconciliation remain future work. Bounded Stage A/B delivery does not close the entire backlog item. |
-| Current engineering item | PB-2.1 [open-finding remediation proof review](REMEDIATION_PROOF.md) passed local full validation: 2,193 PostgreSQL backend tests with zero skips, 641 frontend tests across 71 files, 122 full Chrome workflow checks and all build/security gates. Exact-commit hosted CI passed, and migration `0062` is activated in the local application. Proof history remains append-only and separate from workflow closure/scoring. Other deployment targets remain separate rollout work. PB-1.5 is delivered and locally activated; catalog installation remains a platform-admin action. |
+| Current engineering item | PB-2.1 and PB-2.2 are delivered; remediation proof is active locally at migration `0062`. PB-2.3 [remediation work queues](#pb-23--add-remediation-work-queues) is next. |
 
 **Cleanup delivered:** roadmap/backlog/handoff now separate current Stage A/B delivery from historical checkpoints. The seven moderate frontend development-chain findings are remediated; full and production audits report zero vulnerabilities. Clean install, the reproduced security regression, real parser compatibility, 602 frontend tests, lint, TypeScript and isolated production build pass. See [dependency remediation and evidence](FRONTEND_DEPENDENCY_REMEDIATION.md). Dependency cleanup `1eacedc` passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/43756657580). PB-1.4 passed its own exact-commit CI; this earlier run was not reused for the new feature.
 
@@ -321,13 +321,14 @@ framework references only where the source and usage rights are established.
 
 ### PB-2.1 — Attach remediation proof as a first-class record
 
-**Current implementation:** [Open-finding proof review](REMEDIATION_PROOF.md) adds a separate append-only reference/document-version ledger, pending review, administrator approval/rejection and retained reasons. Full local and exact-commit hosted validation passed. Migration 0062 is active in the local application; its proof ledger is empty. Workflow transition enforcement and new binary/group artifact flows remain open.
+**Current implementation:** [Open-finding proof review](REMEDIATION_PROOF.md) adds a separate append-only reference/document-version ledger, pending review, administrator approval/rejection and retained reasons. Full local and exact-commit hosted validation passed. Migration 0062 is active in the local application; its proof ledger is empty. PB-2.2 now enforces proof-backed Mitigated/Resolved transitions; new binary/group artifact flows remain open.
 
-**Status, 6 November:** PB-4.4 implements the protected reference/document-version
-submission and administrator decision ledger for scoring eligibility. This is a
-bounded delivery: workflow closure remains a user assertion and rejected proof
-restores/retains full risk without automatically rewriting workflow status.
-Full transition enforcement and broader artifact workflows below remain open.
+**Historical status, 6 November (superseded by PB-2.2):** At that checkpoint,
+PB-4.4 implemented the protected reference/document-version submission and
+administrator decision ledger for scoring eligibility, while workflow closure
+remained a user assertion. PB-2.2 now requires current approved remediation proof
+for Mitigated/Resolved and records source-observation provenance on reopening.
+Broader binary/group artifact workflows remain open.
 
 **Priority:** P2 · **Depends on:** PB-1.1
 
@@ -346,12 +347,19 @@ state—not only free-text verification.
 
 ### PB-2.2 — Enforce and explain workflow transitions
 
-**Status, 6 November:** Existing role/version/deadline/note validation remains.
-PB-4.4 additionally binds scoring exclusions to approved evidence and invalidates
-them after later status changes. Requiring that decision before a workflow
-transition itself, and source-triggered reopening, remain separate future work.
+**Historical status, 6 November (superseded by the current implementation below):**
+At that checkpoint, PB-4.4 bound scoring exclusions to approved evidence, while
+requiring proof before closure and source-triggered reopening remained future work.
+Both are now delivered by PB-2.2.
 
 **Priority:** P2 · **Depends on:** PB-2.1
+
+**Implementation status:** Delivered in the current implementation. The API and UI
+enforce an explicit transition matrix. Mitigated/Resolved require current approved
+PB-2.1 remediation proof and retain its evidence reference in workflow history;
+False positive keeps a separate rationale and the existing admin/auditor policy.
+Reopening requires a same-finding source observation recorded after closure, which
+is retained in the append-only history. See [workflow transition contract](WORKFLOW_TRANSITIONS.md).
 
 Define allowed transitions for the existing workflow statuses and show why a
 transition is unavailable. Keep scanner observation state independent from

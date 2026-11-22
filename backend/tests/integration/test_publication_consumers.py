@@ -21,6 +21,7 @@ from app.services import publication_consumers as integrated, publication_transa
 from app.services import dashboard_evidence, dashboard_snapshots, evidence_jobs, status_scoring
 from app.services.publication_lifecycle import ensure_free
 from tests.conftest import requires_db
+from tests.helpers import approve_remediation_proof
 from tests.integration.test_publication_transactions import enabled, native_preview, fields, counts
 
 pytestmark = requires_db
@@ -145,6 +146,7 @@ def test_dashboard_capture_and_inflight_snapshot_are_fenced(client,db_session,en
 
 def test_pending_scoring_evidence_must_be_resubmitted_after_publish_and_undo(client,db_session,enabled):
     n=enabled;path=n['base']+f"/findings/{n['finding_id']}"
+    approve_remediation_proof(client, n['headers'], n['base'], str(n['finding_id']))
     updated=client.patch(path+'/workflow',headers=n['headers'],json=dict(expected_version=0,status='resolved',rationale='Retest',verification='Retested'))
     assert updated.status_code==200,updated.text
     instant=datetime.now(timezone.utc)
@@ -194,6 +196,7 @@ def test_current_publication_approval_works_and_old_approval_cannot_return_after
     from app.models.finding_verification import FindingVerification
     n=enabled;stage(db_session,n);db_session.commit()
     path=n['base']+f"/findings/{n['finding_id']}"
+    approve_remediation_proof(client, n['headers'], n['base'], str(n['finding_id']))
     assert client.patch(path+'/workflow',headers=n['headers'],json=dict(expected_version=0,status='resolved',rationale='Retest',verification='Tested')).status_code==200
     instant=datetime.now(timezone.utc)
     assert client.post(path+'/risk-verification',headers=n['headers'],json=dict(expected_version=0,expected_workflow_version=1,

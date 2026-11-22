@@ -41,30 +41,96 @@ def change(client, base, finding, headers, **fields):
         json=dict(expected_version=0, rationale="Reviewed synthetic evidence", **fields))
 
 
+def approve_proof(client, base, finding, headers):
+    now = datetime.now(timezone.utc)
+    submitted = client.post(f"{base}/{finding}/remediation-proof", headers=headers, json=dict(
+        expected_version=0, expected_workflow_version=0, source_reference="https://evidence.example.test/retest",
+        observed_at=(now - timedelta(hours=1)).isoformat(), note="Synthetic retest evidence"))
+    assert submitted.status_code == 200, submitted.text
+    reviewed = client.post(f"{base}/{finding}/remediation-proof/review", headers=headers, json=dict(
+        expected_version=1, expected_workflow_version=0, decision="approved", evidence_reviewed=True,
+        self_review_acknowledged=True, note="Reviewed synthetic evidence"))
+    assert reviewed.status_code == 200, reviewed.text
+
+
 def test_lifecycle_history_stale_and_scoring_unchanged(client, db_session, setup):
     h, org, base, f, _ = setup
     url = f"{base}/{f}/workflow"
     assert client.get(url, headers=h).json()["status"] == "open"
     from app.services.scoring_service import count_org_findings, score_all_from_counts, overall_score
     score_before = overall_score(score_all_from_counts(count_org_findings(db_session, org)))
-    response = change(client, base, f, h, status="resolved", verification="Patch and retest observed")
+    assert change(client, base, f, h, status="resolved").status_code == 422
+    approve_proof(client, base, f, h)
+    response = change(client, base, f, h, status="resolved")
     assert response.status_code == 200, response.text
     assert response.json()["version"] == 1
-    assert change(client, base, f, h, status="open").status_code == 409
+    assert response.json()["last_closed_at"]
+    blocked_reopen = client.patch(url, headers=h, json=dict(expected_version=1, status="open", rationale="Reopen without observation"))
+    assert blocked_reopen.status_code == 422
     history = client.get(url + "/history", headers=h).json()
     assert len(history) == 1
     assert history[0]["before"]["status"] == "open"
     assert history[0]["after"]["status"] == "resolved"
-    assert history[0]["verification"] == "Patch and retest observed"
+    assert history[0]["after"]["transition"]["evidence_reference"] == "https://evidence.example.test/retest"
     assert db_session.scalar(select(func.count()).select_from(Event).where(Event.type == "finding_workflow_changed")) == 1
     assert overall_score(score_all_from_counts(count_org_findings(db_session, org))) == score_before
 
 
-@pytest.mark.parametrize("status", ["mitigated", "resolved", "false_positive"])
-def test_verification_required(client, setup, status):
+@pytest.mark.parametrize("status", ["mitigated", "resolved"])
+def test_current_approved_remediation_proof_required(client, setup, status):
     h, _, base, f, _ = setup
     assert change(client, base, f, h, status=status).status_code == 422
-    assert change(client, base, f, h, status=status, verification="Verified result").status_code == 200
+    approve_proof(client, base, f, h)
+    assert change(client, base, f, h, status=status).status_code == 200
+
+
+def test_approved_proof_is_invalidated_by_a_later_workflow_edit(client, setup):
+    h, _, base, f, _ = setup
+    approve_proof(client, base, f, h)
+    note = client.patch(f"{base}/{f}/workflow", headers=h,
+        json=dict(expected_version=0, rationale="New context after proof review"))
+    assert note.status_code == 200
+    closure = client.patch(f"{base}/{f}/workflow", headers=h,
+        json=dict(expected_version=1, status="resolved", rationale="Close after changed context"))
+    assert closure.status_code == 422
+
+
+def test_accepted_risk_must_return_to_open_before_remediation_closure(client, setup):
+    h, _, base, f, _ = setup
+    accepted = change(client, base, f, h, status="accepted_risk", risk_review_date="2099-12-31")
+    assert accepted.status_code == 200, accepted.text
+    closure = client.patch(f"{base}/{f}/workflow", headers=h,
+        json=dict(expected_version=1, status="resolved", rationale="Direct transition"))
+    assert closure.status_code == 422
+
+
+def test_false_positive_requires_rationale_but_not_remediation_proof(client, setup):
+    h, _, base, f, _ = setup
+    assert change(client, base, f, h, status="false_positive").status_code == 200
+
+
+def test_transition_matrix_and_reopen_observation_provenance(client, db_session, setup):
+    from app.models.finding_observation import FindingObservation
+    from app.models.finding import Finding
+    from uuid import UUID
+    h, org, base, f, _ = setup
+    assert change(client, base, f, h, status="resolved").status_code == 422
+    assert change(client, base, f, h, status="false_positive").status_code == 200
+    blocked = client.patch(f"{base}/{f}/workflow", headers=h,
+        json=dict(expected_version=1, status="mitigated", rationale="Invalid direct transition"))
+    assert blocked.status_code == 422
+    finding = db_session.get(Finding, UUID(f))
+    observation = FindingObservation(id=uuid4(), org_id=UUID(org), finding_id=UUID(f), import_id=uuid4(),
+        scan_id=None, occurrence=0, source_row=1, source="nessus", scan_type="nessus", profile=None,
+        filename="synthetic.nessus", observed_at=datetime.now(timezone.utc),
+        recorded_at=datetime.now(timezone.utc) + timedelta(seconds=2), asset_identity={}, source_identity={},
+        reconciliation_eligible=False, ineligibility_reasons=[], payload={})
+    db_session.add(observation); db_session.commit()
+    reopened = client.patch(f"{base}/{f}/workflow", headers=h, json=dict(expected_version=1, status="open",
+        triggering_observation_id=str(observation.id), rationale="New scanner observation"))
+    assert reopened.status_code == 200, reopened.text
+    history = client.get(f"{base}/{f}/workflow/history", headers=h).json()
+    assert history[0]["after"]["transition"]["triggering_observation"]["id"] == str(observation.id)
 
 
 def test_latest_notes_and_historical_assignee_labels(client, db_session, setup):
@@ -72,6 +138,7 @@ def test_latest_notes_and_historical_assignee_labels(client, db_session, setup):
     user = db_session.scalar(select(User).where(User.email == "workflow@example.com"))
     user.name = "Original owner"
     db_session.commit()
+    approve_proof(client, base, f, h)
     first = change(client, base, f, h, assignee_id=str(user.id), status="resolved", verification="First verification")
     assert first.status_code == 200
     user.name = "Renamed owner"
@@ -217,6 +284,8 @@ def test_bulk_creation_boundary_is_atomic(client, db_session, setup, field):
 def test_bulk_atomic_stale_and_foreign_targets(client, db_session, setup):
     h, _, base, f, create = setup
     other = create()
+    approve_proof(client, base, f, h)
+    approve_proof(client, base, other, h)
     targets = [dict(finding_id=f, expected_version=0), dict(finding_id=other, expected_version=1)]
     def bulk():
         return client.post(base + "/workflow/bulk", headers=h, json=dict(targets=targets,
@@ -322,12 +391,13 @@ def test_workflow_commits_while_import_holds_org_and_revision_locks(db_session, 
         membership = editing.get(OrgMembership, (actor, org_id))
         result = update_workflows(editing, org_id, membership,
             [WorkflowTarget(finding_id=identifier, expected_version=0) for identifier in identifiers],
-            WorkflowPatch(status="mitigated", rationale="Concurrent review", verification="Verified"))
+            WorkflowPatch(due_date=datetime.now(timezone.utc).date() + timedelta(days=1), deadline_timezone="UTC",
+                rationale="Concurrent review"))
         assert len(result) == 100 and all(item.version == 1 for item in result)
         assert revision_stamp(editing, org_id, "findings") != before
         importing.rollback()  # Workflow's committed history must survive.
     db_session.expire_all()
-    assert db_session.get(Finding, UUID(f)).workflow_status == "mitigated"
+    assert db_session.get(Finding, UUID(f)).workflow_status == "open"
     assert db_session.scalar(select(func.count()).select_from(FindingHistory)) == 100
 
 

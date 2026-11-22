@@ -277,9 +277,14 @@ archivable with their upload/asset, not individually. See the
    not change their fields. Keep preserves each existing date, timezone and expiry;
    explicitly setting a date records your browser's timezone even if the date text
    matches the old one. Clear removes the date and its timezone/expiry metadata.
-5. Enter **Rationale or note**. Transitions to Mitigated, Resolved or False positive
-   also require a **Verification note**. These are user assertions, not automated
-   verification or proof of compliance. **Save workflow** records state and history.
+5. Enter **Rationale or note** for each change. Mitigated and Resolved require
+   current administrator-approved **Remediation proof** with its retained evidence
+   reference. False positive requires its own rationale and keeps the existing
+   admin/auditor permissions. The dialog explains invalid transitions. To reopen
+   a Mitigated, Resolved or False positive finding, select a source observation
+   recorded after closure; the observation is retained with the transition history.
+   Scanner observations do not change workflow status automatically. **Save workflow**
+   records state and history. A verification note by itself cannot authorize closure.
 6. Select findings with the checkboxes; the bar labelled **Actions for selected
    findings** offers both **Update selected workflow** and **Archive selected**.
    While any findings are selected, individual row Workflow/Archive/Undo actions

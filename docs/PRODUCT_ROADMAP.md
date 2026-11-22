@@ -1,6 +1,6 @@
 # AuditMind Product Roadmap
 
-## Current delivery and next work - 20 November 2026
+## Current delivery and next work - 21 November 2026
 
 | Scope | Current status |
 | --- | --- |
@@ -9,7 +9,7 @@
 | Hosted verification | PB-1.5 implementation `e7546a7`: [all four Linux CI jobs passed](https://github.com/shalisarakkal/AuditMind/actions/runs/43906412468). PB-2.1 implementation `702ef03`: [all four hosted CI jobs passed](https://github.com/shalisarakkal/AuditMind/actions/runs/44825416468). |
 | Local activation | Local application is now at schema `0062`. A fresh custom-format pre-activation backup passed archive/revision/SHA-256 checks; inventory remains 6 organizations, 5,608,732 assets, 5,961,209 findings and 64 scans. Services rebuilt/restarted; API, readiness, login and authentication options return HTTP 200. New proof ledger is empty; other environments need separate coordination. |
 | PB-1.3 remaining scope | Additional reviewed source mappings, group payload publication and automatic reconciliation remain future work. Bounded Stage A/B delivery does not close the entire backlog item. |
-| Current engineering item | PB-2.1 [open-finding remediation proof review](REMEDIATION_PROOF.md) passed local full validation: 2,193 PostgreSQL backend tests with zero skips, 641 frontend tests across 71 files, 122 full Chrome workflow checks and all build/security gates. Exact-commit hosted CI passed, and migration `0062` is activated in the local application. Proof history remains append-only and separate from workflow closure/scoring. Other deployment targets remain separate rollout work. PB-1.5 is delivered and locally activated; catalog installation remains a platform-admin action. |
+| Current engineering item | PB-2.1 and PB-2.2 are delivered; remediation proof is active locally at migration `0062`. PB-2.3 [remediation work queues](PRODUCT_BACKLOG.md#pb-23--add-remediation-work-queues) is next. |
 
 **Cleanup delivered:** roadmap/backlog/handoff now separate current Stage A/B delivery from historical checkpoints. The seven moderate frontend development-chain findings are remediated; full and production audits report zero vulnerabilities. Clean install, the reproduced security regression, real parser compatibility, 602 frontend tests, lint, TypeScript and isolated production build pass. See [dependency remediation and evidence](FRONTEND_DEPENDENCY_REMEDIATION.md). Dependency cleanup `1eacedc` passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/43756657580). PB-1.4 passed its own exact-commit CI; this earlier run was not reused for the new feature.
 

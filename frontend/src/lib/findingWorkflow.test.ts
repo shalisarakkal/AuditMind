@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { changedWorkflowFields, formatDeadline, type WorkflowHistory } from "./findingWorkflow";
+import { changedWorkflowFields, formatDeadline, transitionReason, type WorkflowHistory } from "./findingWorkflow";
 
 it("formats a saved deadline in local time without timezone/technical detail", () => {
   const expiry="2026-10-25T18:30:00Z";
@@ -15,4 +15,13 @@ it("reports timing changes as deadline changes without exposing timezone metadat
   expect(changedWorkflowFields(entry)).toEqual(["due_date"]);
   entry.after={...entry.before,due_timezone:"Asia/Calcutta"};
   expect(changedWorkflowFields(entry)).toEqual([]);
+});
+
+it("describes invalid workflow transitions and evidence or reopen requirements", () => {
+  expect(transitionReason("resolved", "mitigated", true, true, false)).toContain("cannot transition directly");
+  expect(transitionReason("open", "resolved", false, true, false)).toContain("administrator-approved remediation proof");
+  expect(transitionReason("resolved", "open", true, false, false)).toContain("source observation recorded after");
+  expect(transitionReason("resolved", "open", true, false, true)).toContain("individually");
+  expect(transitionReason("open", "accepted_risk", true, true, false)).toBeNull();
+  expect(transitionReason("accepted_risk", "resolved", true, true, false)).toContain("cannot transition directly");
 });
