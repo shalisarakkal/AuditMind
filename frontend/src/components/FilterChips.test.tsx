@@ -10,7 +10,7 @@ function Filters({ initial = [] }: { initial?: string[] }) {
     apiQuery: "", offset: 0, sort: null, order: "asc", text: () => "",
     values: () => values, hasFilters: values.length > 0, filterKey: "", clearCount: 0,
     setText: () => {}, setValues: (_name, next) => setValues(next),
-    setSort: () => {}, setOffset: () => {}, clearFilters: () => setValues([]),
+    setSort: () => {}, setQueue: () => {}, setOffset: () => {}, clearFilters: () => setValues([]),
   };
   return <FilterChips name="frameworks" label="Frameworks" options={[
     { value: "CIS", label: "CIS" }, { value: "NIST", label: "NIST" },
