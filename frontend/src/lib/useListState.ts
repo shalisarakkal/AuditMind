@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { browserTimezone } from "./findingWorkflow";
 
 export type SortOrder = "asc" | "desc";
+export type FindingQueue = "assigned_to_me" | "overdue" | "pending_verification" | "risk_review_soon" | "unassigned";
 
 // Not the endpoint's: which org the address's sort and filters belong to.
 const ORG_KEY = "org";
@@ -69,6 +70,9 @@ export function useListState(pageSize: number, orgId: string) {
     own.delete(ORG_KEY);
     const offset = Math.max(0, Number(own.get("offset")) || 0);
     const apiQuery = new URLSearchParams(own);
+    // Queue names are UI-only bookmark state; the corresponding server filters
+    // below are sent as ordinary findings-list query parameters.
+    apiQuery.delete("queue");
     // Date-only controls cover whole browser-local days; no time controls needed.
     apiQuery.delete("filter_timezone");
     if (own.get("since") || own.get("until")) apiQuery.set("filter_timezone", browserTimezone() || "");
@@ -96,13 +100,25 @@ export function useListState(pageSize: number, orgId: string) {
       clearCount,
       setText: (key: string, value: string) =>
         update((next) => {
+          if (["assignee", "overdue", "verification_state", "risk_review_due"].includes(key)) next.delete("queue");
           if (key === "since" || key === "until") { next.delete("window_start"); next.delete("window_end"); }
           if (value.trim()) next.set(key, value.trim()); else next.delete(key);
         }),
       setValues: (key: string, values: string[]) =>
         update((next) => {
+          if (["assignee", "overdue", "verification_state", "risk_review_due"].includes(key)) next.delete("queue");
           next.delete(key);
           values.forEach((value) => next.append(key, value));
+        }),
+      setQueue: (queue: FindingQueue, userId?: string) =>
+        update((next) => {
+          for (const key of ["assignee", "overdue", "verification_state", "risk_review_due"]) next.delete(key);
+          next.set("queue", queue);
+          if (queue === "assigned_to_me" && userId) next.set("assignee", userId);
+          if (queue === "overdue") next.set("overdue", "due");
+          if (queue === "pending_verification") next.set("verification_state", "pending");
+          if (queue === "risk_review_soon") next.set("risk_review_due", "soon");
+          if (queue === "unassigned") next.set("assignee", "unassigned");
         }),
       /** Sort by `column` (the order always written: some lists default to
        * newest first), or back to the list's default order (null). */

@@ -111,6 +111,12 @@ def test_work_queue_filters_have_exact_tenant_scoped_totals(client, db_session, 
     h, base, owner = data
     rows = db_session.scalars(select(Finding).order_by(Finding.description)).all()
     current = rows[0]
+    # Warm the exact-count cache before proof submission. Proof mutations must
+    # invalidate or bypass the pending-verification count immediately.
+    warmed = client.get(base, headers=h, params={"verification_state": "pending"})
+    assert warmed.status_code == 200, warmed.text
+    assert warmed.json()["total"] == 0
+
     proof_path = f"{base}/{current.id}/remediation-proof"
     proof = client.post(proof_path, headers=h, json={"expected_version": 0, "expected_workflow_version": 0,
         "source_reference": "https://evidence.example.test/retest", "observed_at": datetime.now(timezone.utc).isoformat(),

@@ -1,6 +1,6 @@
 # AuditMind AI
 
-Current local application baseline: PB-2.1 remediation proof review is implemented in `702ef03`, passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/44825416468), and is activated locally at schema 0062 after a verified backup. PB-2.2 workflow transition enforcement is delivered; PB-2.3 remediation work queues are next. See [current status and next work](docs/PROJECT_STATUS_AND_NEXT_STEPS.md). Earlier delivery and migration checkpoints are documented below and in the linked feature records.
+Current local application baseline: PB-2.1 remediation proof review is implemented in `702ef03`, passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/44825416468), and is activated locally at schema 0062 after a verified backup. PB-2.2 workflow transition enforcement is delivered. PB-2.3 remediation work queues are implemented locally and awaiting scoped commit/hosted CI verification; PB-2.4 risk-acceptance notifications are next after that release gate. See [current status and next work](docs/PROJECT_STATUS_AND_NEXT_STEPS.md). Earlier delivery and migration checkpoints are documented below and in the linked feature records.
 
 
 Current-risk scoring: [verified status-aware policy and Dashboard tabs](docs/STATUS_AWARE_SCORING.md).

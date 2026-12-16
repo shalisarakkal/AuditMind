@@ -124,6 +124,52 @@ describe("Findings workflow list", () => {
       expect(query.get("sort")).toBe("workflow_status");
     });
   });
+  it("sends remediation work queue filters and marks the active saved view", async () => {
+    const { fetchMock } = await renderSignedIn(<FindingsPage />, "admin", {
+      ...routes,
+      "GET /auth/me": () => ({ id: "user-1", email: "admin@example.test", name: "Admin", is_sysadmin: false }),
+    });
+    await screen.findByText("manual", { exact: true });
+
+    const overdue = screen.getByRole("button", { name: "Overdue" });
+    fireEvent.click(overdue);
+    await waitFor(() => {
+      expect(overdue).toHaveAttribute("aria-pressed", "true");
+      const request = fetchMock.mock.calls.filter(([url]) => url.includes("/findings?")).at(-1)![0];
+      expect(new URL(request, "http://localhost").searchParams.get("overdue")).toBe("due");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Pending verification" }));
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.filter(([url]) => url.includes("/findings?")).at(-1)![0];
+      const query = new URL(request, "http://localhost").searchParams;
+      expect(query.get("verification_state")).toBe("pending");
+      expect(query.has("overdue")).toBe(false);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Risk review due soon" }));
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.filter(([url]) => url.includes("/findings?")).at(-1)![0];
+      const query = new URL(request, "http://localhost").searchParams;
+      expect(query.get("risk_review_due")).toBe("soon");
+      expect(query.has("verification_state")).toBe(false);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Assigned to me" }));
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.filter(([url]) => url.includes("/findings?")).at(-1)![0];
+      const query = new URL(request, "http://localhost").searchParams;
+      expect(query.get("assignee")).toBe("user-1");
+      expect(query.has("risk_review_due")).toBe(false);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Unassigned" }));
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.filter(([url]) => url.includes("/findings?")).at(-1)![0];
+      const query = new URL(request, "http://localhost").searchParams;
+      expect(query.get("assignee")).toBe("unassigned");
+    });
+  });
   it("allows more than 100 selections but caps workflow updates independently", async () => {
     await renderSignedIn(<FindingsPage />, "admin", { ...routes,
       "GET /orgs/org-1/findings": () => ({ items: Array.from({ length: 101 }, (_, i) => item(`item-${i}`)), total: 101, domain_counts: {} }) });

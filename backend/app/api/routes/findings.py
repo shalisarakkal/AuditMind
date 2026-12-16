@@ -382,7 +382,10 @@ def list_findings(
         "overdue": overdue, "verification_state": verification_state, "risk_review_due": risk_review_due,
         "since": dates.since, "until": dates.until, "timezone": dates.timezone_name}
     time_sensitive = bool(overdue or verification_state or risk_review_due)
-    stamp = list_pages.revision_stamp(db, org_id, "findings")
+    # Remediation-proof submission/review and proof context changes do not
+    # advance the findings/workflow list revisions. Do not reuse an exact-count
+    # or seek-navigation cache for this proof-dependent queue.
+    stamp = None if verification_state == "pending" else list_pages.revision_stamp(db, org_id, "findings")
     count_builder = build_counts
     short_ids = None
     if finding_condition is not None and len(finding.strip()) < 3 and not q:
@@ -539,7 +542,9 @@ def list_findings(
         for finding, hostname, ip, cloud_id, assignee_label in rows
     ]
     navigation = list_pages.navigation(positions, stamp, scope, page, total,
-        valid_until=counted.valid_until, asof=now if time_sensitive else None) if list_pages.revision_stamp(db, org_id, "findings") == stamp else {}
+        valid_until=counted.valid_until, asof=now if time_sensitive else None) if (
+            stamp is not None and list_pages.revision_stamp(db, org_id, "findings") == stamp
+        ) else {}
     return FindingPage(items=items, total=total, domain_counts=domain_counts, **navigation)
 
 

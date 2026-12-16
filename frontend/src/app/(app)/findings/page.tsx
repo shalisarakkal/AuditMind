@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, Suspense, useState } from "react";
+import { Fragment, Suspense, useEffect, useState } from "react";
 
 import ImportButton from "@/components/ImportButton";
 import ImportStatus from "@/components/ImportStatus";
@@ -46,13 +46,20 @@ import {
   canWrite,
   formatDateTime,
 } from "@/lib/domain";
-import type { EventDetails, FindingFacets, FindingListItem, FindingPage, ImportProfile } from "@/lib/types";
+import type { EventDetails, FindingFacets, FindingListItem, FindingPage, ImportProfile, Me } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
-import { useListState } from "@/lib/useListState";
+import { useListState, type FindingQueue } from "@/lib/useListState";
 import { useSelection } from "@/lib/useSelection";
 import { useReloadOnImport } from "@/lib/useReloadOnImport";
 
 const PAGE_SIZE = 100;
+const REMEDIATION_QUEUES: { id: FindingQueue; label: string }[] = [
+  { id: "assigned_to_me", label: "Assigned to me" },
+  { id: "overdue", label: "Overdue" },
+  { id: "pending_verification", label: "Pending verification" },
+  { id: "risk_review_soon", label: "Risk review due soon" },
+  { id: "unassigned", label: "Unassigned" },
+];
 const SEVERITY_OPTIONS = SEVERITY_ORDER.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }));
 const DOMAIN_OPTIONS = DOMAIN_ORDER.map((d) => ({ value: d, label: DOMAIN_LABELS[d] }));
 
@@ -71,7 +78,15 @@ function Findings() {
   const org = selectedOrg!;
   const writer = canWrite(org.role);
   const list = useListState(PAGE_SIZE, org.id);
-  const { data: page, error, loading, reload } = useApi<FindingPage>(`/orgs/${org.id}/findings?${list.apiQuery}`);
+  const queue = list.text("queue");
+  const me = useApi<Me>(queue === "assigned_to_me" ? "/auth/me" : null);
+  useEffect(() => {
+    if (queue === "assigned_to_me" && me.data && list.values("assignee")[0] !== me.data.id) {
+      list.setQueue("assigned_to_me", me.data.id);
+    }
+  }, [queue, me.data, list]);
+  const queueReady = queue !== "assigned_to_me" || !!me.data;
+  const { data: page, error, loading, reload } = useApi<FindingPage>(queueReady ? `/orgs/${org.id}/findings?${list.apiQuery}` : null);
   const facets = useApi<FindingFacets>(`/orgs/${org.id}/findings/facets`);
   const profiles = useApi<ImportProfile[]>(writer ? `/orgs/${org.id}/import-profiles` : null);
   useReloadOnImport(reload);
@@ -153,6 +168,17 @@ function Findings() {
         <button type="button" className="min-h-10 text-sm text-cyan underline" onClick={() => setSuppressedOpen(true)}>Suppressed findings</button>
         <span className="text-xs text-white/60">Individual suppression requires a current reviewed native Nessus identity.</span>
       </div>
+      <section aria-label="Remediation work queues" className="space-y-2">
+        <h2 className="text-sm font-semibold text-white">Remediation work queues</h2>
+        <div className="flex flex-wrap gap-2">{REMEDIATION_QUEUES.map(view => <button key={view.id} type="button"
+          aria-pressed={queue === view.id} onClick={() => list.setQueue(view.id, me.data?.id)}
+          className={`min-h-9 rounded-full border px-3 py-1 text-xs ${queue === view.id ? "border-cyan bg-cyan/10 text-cyan" : "border-white/15 text-white/70 hover:border-cyan hover:text-cyan"}`}>
+          {view.label}
+        </button>)}</div>
+        <p className="text-xs text-white/60">Queue filters are saved in this organization-scoped URL and can be bookmarked. The findings total shows the exact matching count.</p>
+        {queue === "assigned_to_me" && me.loading && <p role="status" className="text-sm">Loading your account…</p>}
+        {queue === "assigned_to_me" && me.error && <p role="alert" className="text-sm text-red-300">Could not load your account: {me.error} <button type="button" className="text-cyan underline" onClick={me.reload}>Retry</button></p>}
+      </section>
       {suppressedOpen && <SuppressedFindingsDialog orgId={org.id} orgName={org.name} role={org.role} onClose={() => setSuppressedOpen(false)} onSaved={() => { reload(); facets.reload(); selection.clear(); }} />}
       {suppression && <FindingSuppressionDialog key={suppression.finding_id} orgId={org.id} orgName={org.name} target={suppression} onClose={() => setSuppression(null)} onSaved={() => { setSuppression(null); reload(); facets.reload(); selection.clear(); }} />}
       <ImportStatus page="findings" />
