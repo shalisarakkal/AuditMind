@@ -19,17 +19,18 @@ def data(client, db_session):
     base = f"/api/v1/orgs/{org}/findings"
     owner = db_session.scalar(select(User).where(User.email == "filters@example.com"))
     today = deadline_today()
-    for i, status in enumerate(["open", "accepted_risk", "resolved", "mitigated"]):
+    for i, status in enumerate(["open", "accepted_risk", "resolved", "mitigated", "accepted_risk"]):
         db_session.add(Finding(org_id=UUID(org), domain="network_config" if i % 2 else "identity_access",
             severity="high", description=f"Example {i}", workflow_status=status,
-            assignee_id=owner.id if i < 2 else None, due_date=today if i == 3 else today - timedelta(days=1),
-            risk_review_date=today - timedelta(days=1) if status == "accepted_risk" else None))
+            assignee_id=owner.id if i < 2 else None, due_date=today if i in (3, 4) else today - timedelta(days=1),
+            risk_review_date=(today + timedelta(days=3) if i == 4 else today - timedelta(days=1))
+                if status == "accepted_risk" else None))
     db_session.commit()
     return h, base, str(owner.id)
 
 
 @pytest.mark.parametrize("params,count", [({"workflow_status": "resolved"}, 1),
-    ({"assignee": "unassigned"}, 2), ({"overdue": "due"}, 2),
+    ({"assignee": "unassigned"}, 3), ({"overdue": "due"}, 2),
     ({"overdue": "risk_review"}, 1), ({"workflow_status": "open", "overdue": "risk_review"}, 0)])
 def test_filters_and_counts(client, data, params, count):
     h, base, owner = data
@@ -46,7 +47,7 @@ def test_search_assignee_facets_sort_and_validation(client, data):
     assert r.status_code == 200
     assert r.json()["total"] == 2
     assert all(item["assignee_label"] == "filters@example.com" for item in r.json()["items"])
-    for query, count in [("Accepted risk", 1), ("filters@example.com", 2), ("Example", 4)]:
+    for query, count in [("Accepted risk", 2), ("filters@example.com", 2), ("Example", 5)]:
         response = client.get(base, headers=h, params={"q": query})
         assert response.status_code == 200, response.text
         assert response.json()["total"] == count
@@ -77,7 +78,7 @@ def test_union_search_deduplicates_and_keeps_literal_and_date_semantics(client, 
         body = response.json()
         assert body["total"] == sum(body["domain_counts"].values()) == 1
         assert [item["id"] for item in body["items"]] == [str(row.id)]
-    assert client.get(base, headers=h, params={"q": "   "}).json()["total"] == 4
+    assert client.get(base, headers=h, params={"q": "   "}).json()["total"] == 5
     assert client.get(base, headers=h, params={"q": "literal", "domain": "backup_recovery"}).json()["total"] == 0
 
 
@@ -106,6 +107,41 @@ def test_exact_finding_identity_search_filter_counts_and_tenant_boundary(client,
     assert client.get(base, headers=h, params={"finding_id": target}).json()["total"] == 0
 
 
+def test_work_queue_filters_have_exact_tenant_scoped_totals(client, db_session, data):
+    h, base, owner = data
+    rows = db_session.scalars(select(Finding).order_by(Finding.description)).all()
+    current = rows[0]
+    proof_path = f"{base}/{current.id}/remediation-proof"
+    proof = client.post(proof_path, headers=h, json={"expected_version": 0, "expected_workflow_version": 0,
+        "source_reference": "https://evidence.example.test/retest", "observed_at": datetime.now(timezone.utc).isoformat(),
+        "note": "Synthetic current proof awaiting review"})
+    assert proof.status_code == 200, proof.text
+
+    cases = [({"assignee": owner}, 2), ({"overdue": "due"}, 2),
+        ({"verification_state": "pending"}, 1), ({"risk_review_due": "soon"}, 1),
+        ({"assignee": "unassigned"}, 3)]
+    for params, expected in cases:
+        response = client.get(base, headers=h, params=params)
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["total"] == expected
+        assert len(body["items"]) == expected
+        assert sum(body["domain_counts"].values()) == expected
+
+    # A new workflow version makes the submitted proof stale and removes it
+    # from the actionable pending-verification queue.
+    current.workflow_version += 1
+    db_session.commit()
+    response = client.get(base, headers=h, params={"verification_state": "pending"})
+    assert response.status_code == 200, response.text
+    assert response.json()["total"] == 0
+
+    foreign = register(client, "foreign-queue@example.com", "Other")
+    foreign_base = f"/api/v1/orgs/{first_org_id(client, foreign)}/findings"
+    assert client.get(foreign_base, headers=foreign, params={"verification_state": "pending"}).json()["total"] == 0
+    assert client.get(base, headers=foreign, params={"verification_state": "pending"}).status_code == 403
+
+
 def test_unavailable_owner_does_not_leak_label(client, db_session, data):
     h, base, owner = data
     finding = db_session.scalar(select(Finding).where(Finding.assignee_id == UUID(owner)))
@@ -132,4 +168,4 @@ def test_overdue_uses_eastern_day_not_utc_day(client, db_session, data, monkeypa
     monkeypatch.setattr(routes, "deadline_now", lambda: datetime.fromisoformat("2026-10-26T03:59:59+00:00"))
     assert client.get(base, headers=h, params={"overdue":"due"}).json()["total"] == 0
     monkeypatch.setattr(routes, "deadline_now", lambda: datetime.fromisoformat("2026-10-26T04:00:00+00:00"))
-    assert client.get(base, headers=h, params={"overdue":"due"}).json()["total"] == 3
+    assert client.get(base, headers=h, params={"overdue":"due"}).json()["total"] == 4

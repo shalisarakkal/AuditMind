@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
-from sqlalchemy import DateTime, String, and_, case, cast, func, literal_column, or_, select, union
+from sqlalchemy import DateTime, Integer, String, and_, case, cast, exists, func, literal_column, or_, select, union
 from sqlalchemy.orm import Session, defer
 
 from app.api.deps import require_org_member, require_org_role
@@ -39,6 +39,7 @@ from app.schemas.finding_workflow import HistoryRead, WorkflowBulk, WorkflowRead
 from app.schemas.remediation_proof import ProofSubmission as RemediationSubmission, ProofDecision as RemediationDecision
 from app.models.finding_history import FindingHistory
 from app.models.finding_observation import FindingObservation
+from app.models.remediation_proof import RemediationProof
 from app.schemas.finding_observation import FindingObservationRead
 from app.schemas.observation_publication import PublicationPreviewRequest
 from app.services.finding_workflow import get_finding, read_history, read_workflow, update_workflows
@@ -174,6 +175,7 @@ _ASSIGNEE_LABEL = (select(func.coalesce(User.name, User.email)).join(OrgMembersh
     .correlate(Finding).scalar_subquery())
 _DUE_EXPIRY = func.coalesce(Finding.due_expires_at, func.timezone("America/New_York", cast(Finding.due_date + 1, DateTime)))
 _REVIEW_EXPIRY = func.coalesce(Finding.risk_review_expires_at, func.timezone("America/New_York", cast(Finding.risk_review_date + 1, DateTime)))
+_RISK_REVIEW_WINDOW = timedelta(days=7)
 FindingSort = Literal["severity", "domain", "finding", "category", "asset", "source", "created", "workflow_status", "assignee", "due_date", "risk_review_date"]
 _SORT_COLUMNS = {
     "severity": _SEVERITY_RANK,
@@ -207,6 +209,8 @@ def list_findings(
     workflow_status: list[WorkflowStatus] | None = Query(None),
     assignee: list[uuid.UUID | Literal["unassigned"]] | None = Query(None),
     overdue: Literal["due", "risk_review"] | None = Query(None),
+    verification_state: Literal["pending"] | None = Query(None),
+    risk_review_due: Literal["soon"] | None = Query(None),
     dates: DateRange = Depends(date_range),
     sort: FindingSort = Query("severity", description="Column to sort by"),
     order: SortOrder = Query("asc"),
@@ -290,6 +294,23 @@ def list_findings(
         conditions.append(and_(_DUE_EXPIRY <= now, Finding.workflow_status.in_(["open", "accepted_risk", "mitigated"])))
     elif overdue == "risk_review":
         conditions.append(and_(_REVIEW_EXPIRY <= now, Finding.workflow_status == "accepted_risk"))
+    if risk_review_due == "soon":
+        conditions.append(and_(Finding.workflow_status == "accepted_risk", _REVIEW_EXPIRY > now,
+            _REVIEW_EXPIRY <= now + _RISK_REVIEW_WINDOW))
+    if verification_state == "pending":
+        latest_proof_version = select(func.max(RemediationProof.version)).where(
+            RemediationProof.org_id == Finding.org_id, RemediationProof.finding_id == Finding.id
+        ).correlate(Finding).scalar_subquery()
+        current_observation_count = select(func.count()).select_from(FindingObservation).where(
+            FindingObservation.org_id == Finding.org_id, FindingObservation.finding_id == Finding.id
+        ).correlate(Finding).scalar_subquery()
+        conditions.append(and_(Finding.workflow_status == "open", Finding.consolidation_id.is_(None),
+            exists(select(RemediationProof.id).where(RemediationProof.org_id == Finding.org_id,
+                RemediationProof.finding_id == Finding.id, RemediationProof.version == latest_proof_version,
+                RemediationProof.workflow_version == Finding.workflow_version, RemediationProof.state == "pending",
+                cast(RemediationProof.context["observation_count"].astext, Integer) == current_observation_count,
+                RemediationProof.observed_at <= now,
+                RemediationProof.observed_at >= now - timedelta(days=90)).correlate(Finding))))
     # archived_at IS NULL also lets the paging below use the partial indexes.
     filters = [
         Finding.org_id == org_id,
@@ -329,15 +350,38 @@ def list_findings(
             Finding.domain, Finding.severity).all()
 
     def next_deadline():
-        expiry = _DUE_EXPIRY if overdue == "due" else _REVIEW_EXPIRY
-        states = ["open", "accepted_risk", "mitigated"] if overdue == "due" else ["accepted_risk"]
-        return db.scalar(select(func.min(expiry)).where(Finding.org_id == org_id,
-            Finding.active(), Finding.workflow_status.in_(states), expiry > now))
+        boundaries = []
+        if overdue:
+            expiry = _DUE_EXPIRY if overdue == "due" else _REVIEW_EXPIRY
+            states = ["open", "accepted_risk", "mitigated"] if overdue == "due" else ["accepted_risk"]
+            value = db.scalar(select(func.min(expiry)).where(Finding.org_id == org_id,
+                Finding.active(), Finding.workflow_status.in_(states), expiry > now))
+            if value is not None:
+                boundaries.append(value)
+        if risk_review_due == "soon":
+            accepted = (Finding.org_id == org_id, Finding.active(), Finding.workflow_status == "accepted_risk")
+            leaves = db.scalar(select(func.min(_REVIEW_EXPIRY)).where(*accepted, _REVIEW_EXPIRY > now))
+            enters = db.scalar(select(func.min(_REVIEW_EXPIRY - _RISK_REVIEW_WINDOW)).where(
+                *accepted, _REVIEW_EXPIRY > now + _RISK_REVIEW_WINDOW))
+            boundaries.extend(value for value in (leaves, enters) if value is not None)
+        if verification_state == "pending":
+            proof_expiry = db.scalar(
+                select(func.min(RemediationProof.observed_at + timedelta(days=90))).where(
+                    RemediationProof.org_id == org_id,
+                    RemediationProof.state == "pending",
+                    RemediationProof.observed_at + timedelta(days=90) > now,
+                )
+            )
+            if proof_expiry is not None:
+                boundaries.append(proof_expiry)
+        return min(boundaries) if boundaries else None
 
     key = {"q": q, "finding_id": finding_id, "finding": (finding or "").strip(), "asset": (asset or "").strip(),
         "severity": list_pages.choices(severity), "source": list_pages.choices(source),
         "status": list_pages.choices(workflow_status), "assignee": list_pages.choices(assignee),
-        "overdue": overdue, "since": dates.since, "until": dates.until, "timezone": dates.timezone_name}
+        "overdue": overdue, "verification_state": verification_state, "risk_review_due": risk_review_due,
+        "since": dates.since, "until": dates.until, "timezone": dates.timezone_name}
+    time_sensitive = bool(overdue or verification_state or risk_review_due)
     stamp = list_pages.revision_stamp(db, org_id, "findings")
     count_builder = build_counts
     short_ids = None
@@ -348,7 +392,7 @@ def list_findings(
         sample = list_pages.exact_counts(db, stamp, "findings", {"short_candidates":key},
             lambda: matching(Finding.id, Finding.domain, Finding.severity, for_counts=True)
                 .filter(*filters).limit(_SHORT_SEARCH_SAMPLE+1).all(),
-            asof=now if overdue else None, boundary=next_deadline if overdue else None).value
+            asof=now if time_sensitive else None, boundary=next_deadline if time_sensitive else None).value
         if len(sample) <= _SHORT_SEARCH_SAMPLE:
             grouped_counts = {}
             for identifier, d, s in sample:
@@ -356,7 +400,7 @@ def list_findings(
             short_ids = [row[0] for row in sample]
             count_builder = lambda: [(d,s,n) for (d,s),n in grouped_counts.items()]
     counted = list_pages.exact_counts(db, stamp, "findings", key, count_builder,
-        asof=now if overdue else None, boundary=next_deadline if overdue else None)
+        asof=now if time_sensitive else None, boundary=next_deadline if time_sensitive else None)
     counts = counted.value
     domain_counts: dict[Domain, int] = {}
     for d, _severity, n in counts:
@@ -392,7 +436,7 @@ def list_findings(
         long_count = list_pages.exact_counts(db, stamp, "findings",
             {"long_finding_text":key,"domain":list_pages.choices(domain)},
             matching(Finding.id, for_counts=True).filter(*filters, size > bound).count,
-            asof=now if overdue else None, boundary=(lambda: counted.valid_until) if overdue else None)
+            asof=now if time_sensitive else None, boundary=(lambda: counted.valid_until) if time_sensitive else None)
         short_text_sort = long_count.value == 0
         if short_text_sort:
             filters.append(size <= bound)
@@ -410,7 +454,7 @@ def list_findings(
     base_query = matching(Finding.id, *(term.column for term in terms)).filter(*filters)
     scope = list_pages.fingerprint({"kind": "findings-v2", "org": org_id, "filters": key,
         "domain": list_pages.choices(domain), "sort": sort, "order": order})
-    anchor = list_pages.read_cursor(page.cursor, stamp, scope, page, terms, now if overdue else None)
+    anchor = list_pages.read_cursor(page.cursor, stamp, scope, page, terms, now if time_sensitive else None)
     partitions = None
     if sort == "severity":
         partitions = [([rank], _SEVERITY_RANK == rank, severity_counts.get(severity, 0))
@@ -434,7 +478,7 @@ def list_findings(
             {"sort_groups":key,"sort":sort,"domain":list_pages.choices(domain)},
             lambda: matching(group_column,Finding.severity,func.count(),for_counts=True).filter(*group_filters)
                 .group_by(group_column,Finding.severity).limit(_MAX_SORT_GROUPS+1).all(),
-            asof=now if overdue else None, boundary=(lambda:counted.valid_until) if overdue else None).value
+            asof=now if time_sensitive else None, boundary=(lambda:counted.valid_until) if time_sensitive else None).value
         if len(grouped) <= _MAX_SORT_GROUPS:
             rank_map = dict(db.query(owners.c.owner_id,owners.c.owner_rank).all()) if owners is not None else {}
             label = ((lambda value: _WORKFLOW_LABELS[value].lower()) if sort == "workflow_status" else
@@ -457,7 +501,7 @@ def list_findings(
         positions = list_pages.split_nullable_rows(base_query, Asset.id.is_not(None), sort_column, terms, page, anchor, total)
         ids = [row[0] for row in positions]
     elif anchor:
-        positions = list_pages.page_rows(base_query, terms, page, stamp, scope, now if overdue else None,
+        positions = list_pages.page_rows(base_query, terms, page, stamp, scope, now if time_sensitive else None,
             indexed=sort in {"severity", "created", "category", "source"} or short_text_sort, partitions=partitions)
         ids = [row[0] for row in positions]
     elif groups is not None:
@@ -495,7 +539,7 @@ def list_findings(
         for finding, hostname, ip, cloud_id, assignee_label in rows
     ]
     navigation = list_pages.navigation(positions, stamp, scope, page, total,
-        valid_until=counted.valid_until, asof=now if overdue else None) if list_pages.revision_stamp(db, org_id, "findings") == stamp else {}
+        valid_until=counted.valid_until, asof=now if time_sensitive else None) if list_pages.revision_stamp(db, org_id, "findings") == stamp else {}
     return FindingPage(items=items, total=total, domain_counts=domain_counts, **navigation)
 
 

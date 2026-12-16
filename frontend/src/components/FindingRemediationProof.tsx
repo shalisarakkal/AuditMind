@@ -9,7 +9,7 @@ type ProofRecord = { id: string; version: number; state: string; source_referenc
   submitter_label: string; actor_label: string; created_at: string; note: string };
 type Proof = { version: number; workflow_version: number; state: string; blocked_reason: string | null;
   can_submit: boolean; can_review: boolean; self_review_required: boolean; next_before: number | null; records: ProofRecord[] };
-type Props = { orgId: string; findingId: string; disabled: boolean; hasWorkflowDraft?: boolean; onBusyChange(value: boolean): void };
+type Props = { orgId: string; findingId: string; disabled: boolean; hasWorkflowDraft?: boolean; onBusyChange(value: boolean): void; onSaved?(): void };
 const control = "mt-1 block w-full rounded-md border border-white/20 bg-navy p-2 text-sm";
 
 export default function FindingRemediationProof(props: Props) {
@@ -21,7 +21,7 @@ export default function FindingRemediationProof(props: Props) {
   </details>;
 }
 
-function ProofPanel({ orgId, findingId, disabled, onBusyChange }: Props) {
+function ProofPanel({ orgId, findingId, disabled, onBusyChange, onSaved }: Props) {
   const path = `/orgs/${orgId}/findings/${findingId}/remediation-proof`;
   const [before, setBefore] = useState<number | null>(null);
   const { data, loading, error, reload } = useApi<Proof>(path + (before ? `?before=${before}` : ""));
@@ -32,7 +32,7 @@ function ProofPanel({ orgId, findingId, disabled, onBusyChange }: Props) {
     {data && !loading && !error && <>
       <p role="status">{data.state === "pending" ? "Verification pending. The workflow remains Open." : data.state === "rejected" ? "Proof rejected. The finding remains Open; address the reviewer's reason and submit new evidence." : data.state === "approved" ? "Proof approved. Workflow closure still requires an explicit action." : data.state === "stale" ? "Proof context changed or evidence is unavailable or older than 90 days. Submit current evidence for a new review." : "No remediation proof submitted."}</p>
       {data.blocked_reason && <p>{data.blocked_reason}</p>}
-      {!before && <ProofForm key={`${data.version}:${data.workflow_version}`} data={data} path={path} disabled={disabled} onBusyChange={onBusyChange} reload={reload} />}
+      {!before && <ProofForm key={`${data.version}:${data.workflow_version}`} data={data} path={path} disabled={disabled} onBusyChange={onBusyChange} onSaved={onSaved} reload={reload} />}
       <h4 className="font-semibold">Remediation proof history</h4>
       {data.records.length ? <ol className="space-y-2">{data.records.map(row => <li key={row.id} className="rounded border border-white/15 p-3 text-sm">
         <p>{row.actor_label} · {formatDateTime(row.created_at)} · {row.state} · Version {row.version}</p>
@@ -48,7 +48,7 @@ function ProofPanel({ orgId, findingId, disabled, onBusyChange }: Props) {
   </section>;
 }
 
-function ProofForm({ data, path, disabled, onBusyChange, reload }: { data: Proof; path: string; disabled: boolean; onBusyChange(value: boolean): void; reload(): void }) {
+function ProofForm({ data, path, disabled, onBusyChange, onSaved, reload }: { data: Proof; path: string; disabled: boolean; onBusyChange(value: boolean): void; onSaved?(): void; reload(): void }) {
   const [mode, setMode] = useState(data.can_review ? "review" : "submit");
   const [reference, setReference] = useState("");
   const [observed, setObserved] = useState("");
@@ -71,7 +71,7 @@ function ProofForm({ data, path, disabled, onBusyChange, reload }: { data: Proof
         ...(reviewing ? { decision, evidence_reviewed: reviewed, self_review_acknowledged: selfReview }
           : { source_reference: reference, observed_at: new Date(observed).toISOString() }),
       });
-      reload();
+      reload(); onSaved?.();
     } catch (cause) {
       const unknownOutcome = !(cause instanceof ApiError) || cause.status === 0 || cause.status >= 500;
       setError(unknownOutcome ? "The save outcome is unknown. Reload remediation proof to check retained history before another write."

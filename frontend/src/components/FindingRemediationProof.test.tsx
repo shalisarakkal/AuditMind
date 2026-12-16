@@ -8,8 +8,8 @@ const path = "/orgs/o/findings/f/remediation-proof";
 const empty = { version: 0, workflow_version: 2, state: "not_submitted", can_submit: true, can_review: false, self_review_required: false, records: [], next_before: null, blocked_reason: null };
 const record = { id: "r1", version: 1, state: "pending", source_reference: "https://example.com/test", observed_at: "2026-11-16T12:00:00Z", created_at: "2026-11-16T13:00:00Z", actor_label: "Submitter", submitter_label: "Submitter", note: "Synthetic retest" };
 const pending = { ...empty, version: 1, state: "pending", can_review: true, self_review_required: true, records: [record] };
-async function open(disabled = false, busy = vi.fn(), hasWorkflowDraft = false) {
-  render(<FindingRemediationProof orgId="o" findingId="f" disabled={disabled} hasWorkflowDraft={hasWorkflowDraft} onBusyChange={busy} />);
+async function open(disabled = false, busy = vi.fn(), hasWorkflowDraft = false, onSaved = vi.fn()) {
+  render(<FindingRemediationProof orgId="o" findingId="f" disabled={disabled} hasWorkflowDraft={hasWorkflowDraft} onBusyChange={busy} onSaved={onSaved} />);
   await userEvent.click(screen.getByText("Remediation proof", { selector: "summary" }));
   await screen.findByRole("region", { name: "Remediation proof review" });
 }
@@ -22,14 +22,16 @@ async function fill() {
 describe("Remediation proof", () => {
   it("loads lazily and submits the captured proof/workflow versions", async () => {
     let state: typeof empty | typeof pending = empty;
+    const onSaved = vi.fn();
     const calls = mockApi({ ["GET " + path]: () => state, ["POST " + path]: () => { state = pending; return pending; } });
-    await open(); await fill();
+    await open(false, vi.fn(), false, onSaved); await fill();
     await userEvent.click(screen.getByRole("button", { name: "Submit remediation proof" }));
     expect(await screen.findByText("Verification pending. The workflow remains Open.")).toBeInTheDocument();
     const body = JSON.parse(String(callsTo(calls, "POST " + path)[0][1].body));
     expect(body).toMatchObject({ expected_version: 0, expected_workflow_version: 2, source_reference: "https://example.com/retest", note: "Synthetic retest attached" });
     expect(body.observed_at).toBe(new Date("2026-11-16T10:00").toISOString());
     expect(callsTo(calls, "PATCH /orgs/o/findings/f/workflow")).toHaveLength(0);
+    expect(onSaved).toHaveBeenCalledOnce();
   });
   it("records rejection with a next action and explicit review acknowledgments", async () => {
     const rejected = { ...pending, version: 2, state: "rejected", can_review: false, records: [{ ...record, id: "r2", state: "rejected", note: "Patch and retest" }, record] };
