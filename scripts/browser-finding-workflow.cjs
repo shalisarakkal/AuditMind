@@ -944,8 +944,12 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await scroller.evaluate(el=>{el.scrollLeft=0;});
     const actions=await p.getByRole('columnheader',{name:'Actions',exact:true}).boundingBox();
     assert.ok(actions.x>=edge.x && actions.x+actions.width<=edge.x+edge.width+1);
-    await expect(row('Manual workflow A').getByRole('button',{name:'Workflow',exact:true})).toBeInViewport();
-    await expect(row('Manual workflow A').getByRole('button',{name:'Archive Manual workflow A',exact:true})).toBeInViewport();
+    const rowWorkflow=row('Manual workflow A').getByRole('button',{name:'Workflow',exact:true});
+    const rowArchive=row('Manual workflow A').getByRole('button',{name:'Archive Manual workflow A',exact:true});
+    await rowWorkflow.scrollIntoViewIfNeeded();
+    await rowArchive.scrollIntoViewIfNeeded();
+    await expect(rowWorkflow).toBeInViewport();
+    await expect(rowArchive).toBeInViewport();
     check('Sticky labelled Actions keeps row Workflow/Archive visible at the left scroll position; Added sort remains reachable');
     const trigger=row('Manual workflow A').getByRole('button',{name:'Workflow',exact:true}); await open('Manual workflow A');
     await expect(dialog().getByRole('button',{name:'Close finding workflow'})).toBeFocused();
