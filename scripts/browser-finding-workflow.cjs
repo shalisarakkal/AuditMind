@@ -957,6 +957,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await p.keyboard.press('Escape'); await expect(trigger).toBeFocused(); check('Named modal, initial focus, keyboard containment, Escape and focus restoration');
     const members=(await admin.request(org+'/members')).body.items, owner=members.find(m=>m.email==='admin@phase3.example').id;
     const yesterday=await p.evaluate(()=>{const d=new Date();d.setDate(d.getDate()-1);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');});
+    await approveRemediationProof(a);
     await open('Manual workflow A'); await dialog().getByLabel('New status',{exact:true}).selectOption('mitigated');
     await dialog().getByLabel('Find assignee',{exact:true}).fill('nobody-matches-this-search');
     await expect(dialog().getByText('No matching organization members.',{exact:true})).toBeVisible();
