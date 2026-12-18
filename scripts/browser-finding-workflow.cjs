@@ -10,11 +10,26 @@ const python = process.env.AUDITMIND_BROWSER_PYTHON || path.join(root, process.p
 const fixture = path.join(root, 'backend/scripts/phase3_browser_fixture.py');
 const schema = `phase3_browser_${require('node:crypto').randomBytes(6).toString('hex')}`;
 const output = path.join(root, 'temp/testing/finding-workflow', schema);
-const base = 'http://localhost:3014';
+const base = 'http://localhost:3014', api = 'http://127.0.0.1:8012';
 const children = [];
 const evidence = {schema, checks: [], errors: [], externalInference: false};
+const closingContexts = new WeakSet();
 const cli = action => execFileSync(python, [fixture, action, '--schema', schema, '--workflow'], {cwd:path.join(root,'backend'), windowsHide:true, encoding:'utf8'});
 const check = name => { evidence.checks.push(name); console.log('PASS '+name); };
+async function routeApi(context) {
+  await context.route('**/api/v1/**',async route=>{
+    try {
+      const response=await route.fetch({url:route.request().url().replace(base,api)});
+      await route.fulfill({response});
+    } catch(error) {
+      if(!closingContexts.has(context)) throw error;
+    }
+  });
+}
+async function closeContext(context) {
+  closingContexts.add(context);
+  await context.close();
+}
 async function free(port) { await new Promise((resolve,reject) => { const server=require('node:net').createServer(); server.once('error',reject); server.listen(port,'127.0.0.1',()=>server.close(resolve)); }); }
 (async()=>{
   fs.mkdirSync(output,{recursive:true}); let browser, prepared=false;
@@ -25,10 +40,11 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     start(python,[fixture,'api','--schema',schema,'--workflow'],'api');
     start(python,[fixture,'worker','--schema',schema,'--workflow'],'worker');
     start(process.execPath,[path.join(root,'frontend/node_modules/next/dist/bin/next'),'start','--hostname','127.0.0.1','--port','3014'],'frontend',{AUDITMIND_ISOLATED_BUILD:'1',BACKEND_URL:'http://127.0.0.1:8012',NEXT_PUBLIC_API_URL:'/api/v1'});
-    await expect.poll(async()=>{try{return (await fetch(base+'/api/v1/auth/options')).status;}catch{return 0;}},{timeout:45000}).toBe(200);
+    await expect.poll(async()=>{try{return (await fetch(api+'/health')).status;}catch{return 0;}},{timeout:45000}).toBe(200);
     browser=await chromium.launch({...(process.env.AUDITMIND_BROWSER_CHANNEL==='chromium'?{}:{channel:'chrome'}),headless:true}); evidence.browser=browser.version();
     async function session(role, timezoneId) {
       const context=await browser.newContext({viewport:{width:1440,height:1000},...(timezoneId?{timezoneId}:{})}), page=await context.newPage(); let token;
+      await routeApi(context);
       page.on('pageerror',error=>evidence.errors.push(error.message));
       page.on('request',request=>{if(request.url().startsWith(base+'/api/'))token=request.headers().authorization||token;});
       await page.goto(base+'/login');
@@ -63,6 +79,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
         await expect(page.getByLabel('Password',{exact:true})).toHaveAttribute('type','password');
         check('Login password Show/Hide supports keyboard, preserves value, does not submit and resets on reload');
         const signupContext=await browser.newContext({viewport:{width:1440,height:1000}});
+        await routeApi(signupContext);
         const signup=await signupContext.newPage();
         // Presentation fixture only: real isolated backend signup remains disabled.
         await signup.route('**/api/v1/auth/options',route=>route.fulfill({json:{public_signup:true}}));
@@ -85,51 +102,58 @@ async function free(port) { await new Promise((resolve,reject) => { const server
         await expect(signup.getByLabel('Password',{exact:true})).toHaveAttribute('autocomplete','new-password');
         await signup.getByRole('button',{name:'Hide password',exact:true}).click();
         check('Registration password uses the shared hidden-by-default toggle without submitting signup');
-        await signup.unroute('**/api/v1/auth/options'); await signup.reload();
+        await signup.unroute('**/api/v1/auth/options');
+        await signup.reload();
         await expect(signup.getByRole('heading',{name:'Sign-up is closed',exact:true})).toBeVisible();
         await expect(signup.getByRole('img',{name:'AuditMind',exact:true})).toHaveCount(1);
-        await signupContext.close();
+        await closeContext(signupContext);
         check('Registration presentation fixture shares single-brand desktop/mobile layout and Axe checks; real signup-closed state preserved');
       }
       await page.getByLabel('Email',{exact:true}).fill(role+'@phase3.example'); await page.getByLabel('Password',{exact:true}).fill(seed.password);
       await expect(page.getByRole('img',{name:'AuditMind',exact:true})).toHaveAttribute('src','/branding/product-logo.svg');
-      await page.getByRole('button',{name:'Sign in',exact:true}).click(); await page.waitForURL(base+'/');
+      const loginResponse=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().endsWith('/auth/login'));
+      await page.getByRole('button',{name:'Sign in',exact:true}).click();
+      const loginResult=await loginResponse;
+      if(!loginResult.ok()) throw new Error(`Synthetic ${role} login failed (${loginResult.status()}): ${await loginResult.text()}`);
+      await page.waitForURL(base+'/');
       if(role==='admin') await page.getByLabel('Organization',{exact:true}).selectOption({label:'Phase3 Alpha'});
       await expect.poll(()=>token).toBeTruthy();
       const request=async(endpoint,method='GET',body)=>{
-        const response=await page.request.fetch(base+'/api/v1'+endpoint,{method,headers:{Authorization:token},...(body?{data:body}:{})});
-        const result=await response.json(); return {status:response.status(),body:result};
+        const response=await fetch(api+'/api/v1'+endpoint,{method,
+          headers:{Authorization:token,'Content-Type':'application/json'},
+          ...(body?{body:JSON.stringify(body)}:{})});
+        const result=await response.json(); return {status:response.status,body:result};
       };
       return {page,request,context,authorization:()=>token};
     }
     const admin=await session('admin'), p=admin.page, org=`/orgs/${seed.org}`, list=org+'/findings';
     if(process.env.AUDITMIND_REMEDIATION_PROOF_ONLY==='1') {
       const viewer=await session('viewer');
-      await require('./browser-remediation-proof.cjs')({page:p,admin,viewer,base,org,check,output});
+      await require('./browser-remediation-proof.cjs')({page:p,admin,viewer,base,api,org,check,output});
       assert.deepEqual(evidence.errors,[]);
       return;
     }
     if(process.env.AUDITMIND_CONTROL_CATALOG_ONLY==='1') {
       const viewer=await session('viewer');
-      await require('./browser-control-catalog.cjs')({page:p,admin,viewer,session,base,org,check,output});
+      await require('./browser-control-catalog.cjs')({page:p,admin,viewer,session,base,api,org,check,output});
       assert.deepEqual(evidence.errors,[]);
       return;
     }
     if(process.env.AUDITMIND_ASSET_CONTEXT_ONLY==='1') {
       const viewer=await session('viewer');
-      await require('./browser-asset-context.cjs')({page:p,admin,viewer,base,org,check});
+      await require('./browser-asset-context.cjs')({page:p,admin,viewer,base,api,org,check});
       assert.deepEqual(evidence.errors,[]);
       return;
     }
     if(process.env.AUDITMIND_PROVENANCE_ONLY==='1') {
       const viewer=await session('viewer');
-      await require('./browser-publication-provenance.cjs')({page:p,admin,viewer,base,org,list,check});
+      await require('./browser-publication-provenance.cjs')({page:p,admin,viewer,base,api,org,list,check});
       assert.deepEqual(evidence.errors,[]);
       return;
     }
     if(process.env.AUDITMIND_CONSOLIDATION_ONLY==='1') {
       const viewer=await session('viewer');
-      await require('./browser-consolidation.cjs')({page:p,admin,viewer,base,org,list,check});
+      await require('./browser-consolidation.cjs')({page:p,admin,viewer,base,api,org,list,check});
       assert.deepEqual(evidence.errors,[]);
       return;
     }
@@ -138,7 +162,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     let releaseDashboard;
     const heldDashboard=new Promise(resolve=>{releaseDashboard=resolve;});
     const summaryRoute='**/api/v1/orgs/*/dashboard';
-    await p.route(summaryRoute,async route=>{await heldDashboard;await route.continue();});
+    await p.route(summaryRoute,async route=>{await heldDashboard;await route.fallback();});
     await p.reload();
     await expect(p.getByRole('heading',{name:'Resilience dashboard',exact:true})).toBeVisible();
     await expect(p.getByText('Loading dashboard…',{exact:true})).toBeVisible();
@@ -160,7 +184,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
       let releaseList;
       let pendingList=new Promise(resolve=>{releaseList=resolve;});
       const listPattern=new RegExp(`/api/v1/orgs/[^/]+/${kind}\\?`);
-      await p.route(listPattern,async route=>{await pendingList;await route.continue();});
+      await p.route(listPattern,async route=>{await pendingList;await route.fallback();});
       await p.goto(base+'/'+kind);
       await expect(p.getByText(`Loading ${kind}…`,{exact:true})).toBeVisible();
       await expect(p.getByRole('searchbox',{name:`Search ${kind}`,exact:true})).toBeEnabled();
@@ -468,7 +492,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await p.getByLabel('Show organization name beside logo',{exact:true}).click();
     await expect(p.locator('main header').getByText('Phase3 Alpha',{exact:true})).toBeVisible();
     check('Organization header name preference persists for all members, is admin-only and leaves accessible company logo');
-    await logoViewer.context.close();
+    await closeContext(logoViewer.context);
     check('Admin uploads normalized organization logo; header/settings persist it on refresh and viewer remains read-only');
     const otherLogoTab=await admin.context.newPage(); await otherLogoTab.goto(base+'/settings');
     await expect(otherLogoTab.getByAltText('Phase3 Alpha logo',{exact:true})).toHaveCount(2);
@@ -518,7 +542,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await expect(p.getByText('No organization logo set.',{exact:true})).toBeVisible();
     await expect(p.getByAltText('Phase3 Alpha logo',{exact:true})).toHaveCount(0);
     check('Logo removal requires confirmation, Cancel preserves it and successful removal clears header and settings');
-    const limitsResponse=await p.request.get(base+'/api/v1/upload-limits');
+    const limitsResponse=await p.request.get(api+'/api/v1/upload-limits');
     assert.equal(limitsResponse.status(),200);
     assert.equal(limitsResponse.headers()['cache-control'],'no-store');
     const uploadLimits=await limitsResponse.json();
@@ -717,7 +741,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await p.goto(base+'/settings');
     await expect(p.getByLabel('Exact duplicate files',{exact:true})).toHaveValue('ask');
     check('Skipped duplicates are visible in Activity; resetting the organization override restores Ask');
-    async function create(description) {const response=await admin.request(list,'POST',{domain:'network_config',severity:'high',description,source:'synthetic-workflow'}); assert.equal(response.status,201); return response.body.id;}
+    async function create(description) {const response=await admin.request(list,'POST',{domain:'network_config',severity:'high',description,source:'synthetic-workflow'}); assert.equal(response.status,201,JSON.stringify(response.body)); return response.body.id;}
     async function approveRemediationProof(id) {
       const endpoint=`${list}/${id}/remediation-proof`;
       const workflow=(await admin.request(`${list}/${id}/workflow`)).body;
@@ -739,8 +763,8 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     p.on('request',r=>{if(r.url().startsWith(base+'/api/')&&r.headers().authorization)authorization=r.headers().authorization;});
     await p.goto(base+'/findings'); await expect(p.getByText('Manual workflow A',{exact:true})).toBeVisible();
     await expect.poll(()=>authorization).toBeTruthy();
-    const importedResponse=await p.request.post(base+'/api/v1'+list+'/import',{headers:{Authorization:authorization},multipart:{confirm:'true',file:{name:'workflow.csv',mimeType:'text/csv',buffer:Buffer.from('hostname,domain,severity,category,description,source\nworkflow-host,network_config,high,WF-1,Imported workflow,synthetic-workflow\n')}}});
-    assert.ok([201,202].includes(importedResponse.status()));
+    const importedResponse=await p.request.post(api+'/api/v1'+list+'/import',{headers:{Authorization:authorization},multipart:{confirm:'true',file:{name:'workflow.csv',mimeType:'text/csv',buffer:Buffer.from('hostname,domain,severity,category,description,source\nworkflow-host,network_config,high,WF-1,Imported workflow,synthetic-workflow\n')}}});
+    assert.ok([201,202].includes(importedResponse.status()),`Finding import failed (${importedResponse.status()}): ${await importedResponse.text()}`);
     const snapshotBaselineImport=await importedResponse.json();
     const c=(await admin.request(list)).body.items.find(f=>f.description==='Imported workflow').id;
     const row=name=>p.getByRole('row').filter({has:p.getByText(name,{exact:true})});
@@ -754,7 +778,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await expect(dialog().getByText('Source observed time: Not provided',{exact:true})).toBeVisible();
     await expect(dialog().getByText('Not eligible for automatic reconciliation',{exact:true})).toBeVisible();
     await dialog().getByRole('button',{name:'Close finding workflow',exact:true}).click();
-    const repeatedObservation=await p.request.post(base+'/api/v1'+list+'/import',{headers:{Authorization:authorization},multipart:{confirm:'true',file:{name:'workflow-repeat.csv',mimeType:'text/csv',buffer:Buffer.from('hostname,domain,severity,category,description,source\nworkflow-host,network_config,critical,WF-1,Changed source observation,synthetic-workflow\n')}}});
+    const repeatedObservation=await p.request.post(api+'/api/v1'+list+'/import',{headers:{Authorization:authorization},multipart:{confirm:'true',file:{name:'workflow-repeat.csv',mimeType:'text/csv',buffer:Buffer.from('hostname,domain,severity,category,description,source\nworkflow-host,network_config,critical,WF-1,Changed source observation,synthetic-workflow\n')}}});
     assert.equal(repeatedObservation.status(),201);
     const snapshotCurrentImport=await repeatedObservation.json();
     assert.equal(snapshotCurrentImport.report.duplicates,1);
@@ -982,7 +1006,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     const localToday=await p.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');});
     await dialog().getByLabel('Due date',{exact:true}).fill(localToday);
     await dialog().getByLabel('Rationale or note').fill('Compensating control applied'); await dialog().getByLabel('Verification note',{exact:true}).fill('Synthetic verification');
-    await p.route('**/findings/*/workflow',async route=>{if(route.request().method()==='PATCH')await new Promise(resolve=>setTimeout(resolve,600)); await route.continue();});
+    await p.route('**/findings/*/workflow',async route=>{if(route.request().method()==='PATCH')await new Promise(resolve=>setTimeout(resolve,600)); await route.fallback();});
     await dialog().getByRole('button',{name:'Save workflow',exact:true}).click(); await expect(dialog().getByRole('button',{name:'Saving…'})).toBeDisabled(); await p.keyboard.press('Escape'); await expect(dialog()).toBeVisible(); await expect(dialog()).toHaveCount(0);
     await p.unroute('**/findings/*/workflow'); await expect(row('Manual workflow A')).toContainText('Mitigated'); await expect(row('Manual workflow A')).toContainText('Fixture admin'); check('Single edit rejects dates before creation, accepts today and persists owner/verification; saving blocks dismissal');
     await p.locator('summary[aria-label="Filter status: All"]').click(); await p.getByRole('group',{name:'status values'}).getByRole('checkbox',{name:'Mitigated',exact:true}).check(); await p.getByRole('heading',{name:'Findings',exact:true}).click();
@@ -1090,9 +1114,9 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await expect(p.getByTestId('overall-score')).toHaveText('Not assessed');
     await expect(p.getByText('Not assessed',{exact:true})).toHaveCount(8);
     await expect(p.getByText(/risk tier/i)).toHaveCount(0);
-    const emptyDashboard=await p.request.get(base+`/api/v1/orgs/${seed.other_org}/dashboard`,{headers:{Authorization:authorization}});
-    assert.equal(emptyDashboard.status(),200);
-    const emptyBody=await emptyDashboard.json();
+    const emptyDashboard=await admin.request(`/orgs/${seed.other_org}/dashboard`);
+    assert.equal(emptyDashboard.status,200,JSON.stringify(emptyDashboard.body));
+    const emptyBody=emptyDashboard.body;
     assert.equal(emptyBody.assessment_status,'not_assessed');
     assert.equal(emptyBody.overall_score,null); assert.equal(emptyBody.overall_tier,null);
     assert.ok(emptyBody.domains.every(domain=>domain.score===null && domain.tier===null && domain.assessment_status==='not_assessed'));
@@ -1340,7 +1364,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await snapshotsToggle.uncheck();
     await platformPage.getByRole('button',{name:'Save Dashboard settings',exact:true}).click();
     await expect.poll(async()=> (await platform.request('/platform/dashboard-settings')).body.enabled).toBe(false);
-    await snapshotViewer.context.close(); await staleSnapshotTab.close(); await platform.context.close();
+    await closeContext(snapshotViewer.context); await staleSnapshotTab.close(); await closeContext(platform.context);
     check('Snapshot Dashboard fits mobile and passes Axe; disabling snapshots safely restores live reads');
     await p.goto(base+'/people');
     const passwordPerson=p.locator('tbody tr').filter({hasText:'viewer@phase3.example'});
@@ -1417,7 +1441,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     const identityName='Identity binding browser fixture';
     const identityToolName='Synthetic-'+ 'x'.repeat(150);
     const identityXml=`<?xml version="1.0"?><NessusClientData_v2><Report name="Identity fixture"><ReportHost name="binding-host"><HostProperties><tag name="host-ip">10.10.10.10</tag></HostProperties><ReportItem port="443" protocol="tcp" severity="3" pluginID="56789" pluginName="${identityName}" pluginFamily="General" /></ReportHost></Report></NessusClientData_v2>`;
-    const nativeImport=await p.request.post(base+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:'identity-binding.nessus',mimeType:'text/xml',buffer:Buffer.from(identityXml)}}});
+    const nativeImport=await p.request.post(api+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:'identity-binding.nessus',mimeType:'text/xml',buffer:Buffer.from(identityXml)}}});
     assert.equal(nativeImport.status(),201);
     await p.goto(base+'/findings'); await open(identityName);
     await dialog().getByRole('button',{name:'Show source observations',exact:true}).click();
@@ -1453,7 +1477,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     assert.equal((await admin.request(list+`/${nativeFinding.id}/workflow`)).body.version,0);
     const referenceObservation=nativeObservations[0];
     await dialog().getByRole('button',{name:'Close finding workflow',exact:true}).click();
-    const repeatedNative=await p.request.post(base+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:'identity-repeat.nessus',mimeType:'text/xml',buffer:Buffer.from(identityXml+'\n<!-- repeated -->')}}});
+    const repeatedNative=await p.request.post(api+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:'identity-repeat.nessus',mimeType:'text/xml',buffer:Buffer.from(identityXml+'\n<!-- repeated -->')}}});
     assert.equal(repeatedNative.status(),201);
     await p.goto(base+'/findings'); await open(identityName);
     await dialog().getByRole('button',{name:'Show source observations',exact:true}).click();
@@ -1479,7 +1503,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await dialog().getByRole('button',{name:'Close finding workflow',exact:true}).click();
     const aliasName=identityName+' canonical duplicate';
     const aliasXml=identityXml.replace(identityName,aliasName).replace('binding-host','binding-alias').replace('10.10.10.10','10.10.10.11');
-    const aliasImport=await p.request.post(base+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:'canonical-alias.nessus',mimeType:'text/xml',buffer:Buffer.from(aliasXml)}}});
+    const aliasImport=await p.request.post(api+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:'canonical-alias.nessus',mimeType:'text/xml',buffer:Buffer.from(aliasXml)}}});
     assert.equal(aliasImport.status(),201);
     const aliasFinding=(await admin.request(list+'?q='+encodeURIComponent(aliasName))).body.items.find(item=>item.description===aliasName);
     assert.ok(aliasFinding && aliasFinding.id!==nativeFinding.id);
@@ -1546,7 +1570,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     for(const n of [2,3]) {
       const label='Disjoint canonical fixture '+n;
       const xml=identityXml.replace(identityName,label).replace('binding-host','disjoint-host-'+n).replace('10.10.10.10','10.10.10.'+(20+n));
-      const imported=await p.request.post(base+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:'disjoint-'+n+'.nessus',mimeType:'text/xml',buffer:Buffer.from(xml)}}});
+      const imported=await p.request.post(api+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:'disjoint-'+n+'.nessus',mimeType:'text/xml',buffer:Buffer.from(xml)}}});
       assert.equal(imported.status(),201);
       const finding=(await admin.request(list+'?q='+encodeURIComponent(label))).body.items.find(item=>item.description===label);
       const observation=(await admin.request(list+`/${finding.id}/observations`)).body[0];
@@ -1640,7 +1664,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     for(const kind of ['baseline','current']) {
       const filename=`absence-review-${kind}.nessus`;
       const displayName=absenceNames[kind==='baseline'?0:1];
-      const response=await p.request.post(base+'/api/v1'+list+'/import',{
+      const response=await p.request.post(api+'/api/v1'+list+'/import',{
         headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:displayName,mimeType:'text/xml',buffer:fs.readFileSync(path.join(root,'docs/examples',filename))}}});
       assert.equal(response.status(),201); absenceImports.push(await response.json());
     }
@@ -1684,7 +1708,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await p.screenshot({path:path.join(output,'absence-queue-mobile.png'),fullPage:true});
     await p.setViewportSize({width:1440,height:1000});
     let releaseDecision; const decisionGate=new Promise(resolve=>{releaseDecision=resolve;});
-    await p.route('**/scans/absence-review-queue/*/decision',async route=>{await decisionGate;await route.continue();});
+    await p.route('**/scans/absence-review-queue/*/decision',async route=>{await decisionGate;await route.fallback();});
     await absenceQueue.getByLabel('Review rationale',{exact:true}).fill('Still valid after reviewing the captured scan');
     await absenceQueue.getByRole('button',{name:'Keep finding active',exact:true}).click();
     await expect(absenceQueue.getByRole('button',{name:'Close',exact:true})).toBeDisabled();
@@ -1751,7 +1775,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await suppressionDialog().getByRole('checkbox').check();
     let releaseSuppression;
     const suppressionGate=new Promise(resolve=>{releaseSuppression=resolve;});
-    await p.route('**/finding-suppressions/decisions',async route=>{await suppressionGate;await route.continue();});
+    await p.route('**/finding-suppressions/decisions',async route=>{await suppressionGate;await route.fallback();});
     await suppressionDialog().getByRole('button',{name:'Suppress finding',exact:true}).click();
     await expect(suppressionDialog().getByRole('button',{name:'Cancel',exact:true})).toBeDisabled();
     await expect(suppressionDialog().getByLabel('Rationale',{exact:true})).toBeDisabled();
@@ -1811,7 +1835,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await suppressionDialog().getByRole('checkbox').check();
     const beforeRetry=(await admin.request(suppressionRoot+`/${secondSuppress.body.suppression_id}/history`)).body.items.length;
     await p.route('**/finding-suppressions/decisions',async route=>{
-      const accepted=await route.fetch();assert.equal(accepted.status(),200);
+      const accepted=await route.fetch({url:route.request().url().replace(base,api)});assert.equal(accepted.status(),200);
       await route.fulfill({status:503,json:{detail:'Synthetic response loss after commit'}});
     });
     await suppressionDialog().getByRole('button',{name:'Suppress finding',exact:true}).click();
@@ -1826,12 +1850,29 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     execFileSync(process.execPath,[path.join(root,'scripts/browser-dashboard-tabs.cjs')],{
       cwd:root,windowsHide:true,stdio:'inherit',env:{...process.env,AUDITMIND_DASHBOARD_BASE_URL:base}});
     check('Dashboard tab presentation, shared inventory, compact tiles and alignment pass desktop/mobile Axe with synthetic intercepted data');
-    await require('./browser-consolidation.cjs')({page:p,admin,viewer,base,org,list,check});
-    await require('./browser-publication-provenance.cjs')({page:p,admin,viewer,base,org,list,check});
-    await require('./browser-asset-context.cjs')({page:p,admin,viewer,base,org,check});
-    await require('./browser-control-catalog.cjs')({page:p,admin,viewer,session,base,org,check,output});
-    await require('./browser-remediation-proof.cjs')({page:p,admin,viewer,base,org,check,output});
+    await require('./browser-consolidation.cjs')({page:p,admin,viewer,base,api,org,list,check});
+    await require('./browser-publication-provenance.cjs')({page:p,admin,viewer,base,api,org,list,check});
+    await require('./browser-asset-context.cjs')({page:p,admin,viewer,base,api,org,check});
+    await require('./browser-control-catalog.cjs')({page:p,admin,viewer,session,base,api,org,check,output});
+    await require('./browser-remediation-proof.cjs')({page:p,admin,viewer,base,api,org,check,output});
     const stats=JSON.parse(cli('inspect')); assert.equal(stats.usage_count,0); assert.deepEqual(evidence.errors,[]); check('No AI usage or browser page errors');
   } catch(error) { evidence.failure=error.message; if(browser)try{await browser.contexts()[0]?.pages()[0]?.screenshot({path:path.join(output,'failure.png'),fullPage:true});}catch{} throw error; }
-  finally { if(browser)await browser.close(); for(const child of children) {if(!child.pid||child.exitCode!==null)continue;try{if(process.platform==='win32')execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});else process.kill(-child.pid,'SIGTERM');}catch{}} if(prepared)cli('cleanup'); fs.writeFileSync(path.join(output,'results.json'),JSON.stringify(evidence,null,2)); console.log(`${evidence.checks.length} checks; artifacts: ${output}`); }
+  finally {
+    if(browser) {
+      for(const context of browser.contexts()) {
+        await closeContext(context);
+      }
+      await browser.close();
+    }
+    for(const child of children) {
+      if(!child.pid||child.exitCode!==null)continue;
+      try {
+        if(process.platform==='win32')execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
+        else process.kill(-child.pid,'SIGTERM');
+      } catch{}
+    }
+    if(prepared)cli('cleanup');
+    fs.writeFileSync(path.join(output,'results.json'),JSON.stringify(evidence,null,2));
+    console.log(`${evidence.checks.length} checks; artifacts: ${output}`);
+  }
 })().catch(error=>{console.error(error.message);process.exitCode=1;});
