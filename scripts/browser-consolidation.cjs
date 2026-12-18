@@ -77,7 +77,7 @@ module.exports=async function({page:p,admin,viewer,base,org,list,check}) {
   await workflow().getByText(`Retained member source and workflow history: ${second.finding.id}`,{exact:true}).click();
   await expect(workflow().getByText('Read-only retained source record. Group review does not transfer its workflow or notes.',{exact:true})).toBeVisible();
   await workflow().getByRole('button',{name:'Close finding workflow',exact:true}).click();
-  const resolved=await admin.request(list+`/${first.finding.id}/workflow`,'PATCH',{expected_version:0,status:'resolved',rationale:'Both members retested',verification:'Both native sources reviewed'});assert.equal(resolved.status,200);
+  const resolved=await admin.request(list+`/${first.finding.id}/workflow`,'PATCH',{expected_version:0,status:'false_positive',rationale:'Both members reviewed as not applicable',verification:'Both native sources reviewed'});assert.equal(resolved.status,200);
   const proof=list+`/${first.finding.id}/risk-verification`,instant=Date.now();
   assert.equal((await admin.request(proof,'POST',{expected_version:0,expected_workflow_version:1,source_reference:'https://evidence.example/group-retest',observed_at:new Date(instant-3600000).toISOString(),note:'Retest both retained members'})).status,200);
   const approved=await admin.request(proof+'/review','POST',{expected_version:1,expected_workflow_version:1,decision:'approved',expires_at:new Date(instant+86400000).toISOString(),note:'Reviewed both source sets',evidence_reviewed:true,self_review_acknowledged:true});
@@ -100,7 +100,7 @@ module.exports=async function({page:p,admin,viewer,base,org,list,check}) {
   await expect(undo().getByLabel('Review rationale',{exact:true})).toHaveValue('Preserve this stale undo draft');await undo().getByRole('checkbox').check();
   await undo().getByRole('button',{name:'Undo consolidation',exact:true}).click();await expect(workflow()).toHaveCount(0);
   assert.equal((await admin.request(list)).body.total,before);
-  assert.equal((await admin.request(list+`/${first.finding.id}/workflow`)).body.status,'resolved');
+  assert.equal((await admin.request(list+`/${first.finding.id}/workflow`)).body.status,'false_positive');
   assert.equal((await admin.request(list+`/${second.finding.id}/workflow`)).body.status,'open');
   check('Group evidence scope is visible; undo requires explicit revocation, fences stale previews, retains draft and preserves both workflows');
   const policy=(await admin.request(root+'/settings')).body;
