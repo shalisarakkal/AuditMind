@@ -994,6 +994,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await dialog().getByLabel('Rationale or note').fill('Retained draft'); await dialog().getByRole('button',{name:'Save workflow',exact:true}).click();
     await expect(dialog().getByRole('alert')).toContainText('No automatic retry'); await expect(dialog().getByLabel('Rationale or note')).toHaveValue('Retained draft'); await expect(dialog().getByRole('button',{name:'Save workflow',exact:true})).toBeDisabled();
     await dialog().getByRole('button',{name:'Reload latest state'}).click(); await expect(dialog().getByRole('button',{name:'Save workflow',exact:true})).toBeEnabled(); await save(); check('Real concurrent update produces 409; draft retained; explicit reload before retry');
+    await approveRemediationProof(b);
     await row('Manual workflow A').getByRole('checkbox').check(); await row('Manual workflow B').getByRole('checkbox').check(); await p.getByRole('button',{name:'Update selected workflow'}).click();
     const apply=dialog().getByRole('button',{name:'Apply to 2 findings'}); await expect(apply).toBeEnabled();
     await dialog().getByLabel('New status',{exact:true}).selectOption('resolved'); await dialog().getByLabel('Rationale or note').fill('Both remediated'); await dialog().getByLabel('Verification note',{exact:true}).fill('Both retested');
