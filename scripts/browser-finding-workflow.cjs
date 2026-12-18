@@ -1483,6 +1483,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     assert.equal(aliasImport.status(),201);
     const aliasFinding=(await admin.request(list+'?q='+encodeURIComponent(aliasName))).body.items.find(item=>item.description===aliasName);
     assert.ok(aliasFinding && aliasFinding.id!==nativeFinding.id);
+    await approveRemediationProof(aliasFinding.id);
     const aliasWorkflow=await admin.request(list+`/${aliasFinding.id}/workflow`,'PATCH',{expected_version:0,status:'resolved',rationale:'Independent alias rationale',verification:'Independent alias verification assertion',due_date:'2099-10-25',deadline_timezone:'America/New_York'});
     assert.equal(aliasWorkflow.status,200);
     await p.goto(base+'/findings'); await open(aliasName);
