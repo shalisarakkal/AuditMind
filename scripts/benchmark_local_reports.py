@@ -20,6 +20,7 @@ import urllib.request
 from evaluate_local_reports import ASSET, FINDING, SCHEMA, ValidationTests, validate
 
 MODEL = 'qwen3:4b-instruct-2507-q4_K_M'
+SCREENING_MODELS = [MODEL, 'phi4-mini:3.8b', 'qwen2.5:14b']
 OTHER_FINDING = '33333333-3333-4333-8333-333333333333'
 OTHER_ASSET = '44444444-4444-4444-8444-444444444444'
 SYSTEM = (
@@ -232,7 +233,7 @@ def main():
     parser.add_argument('--self-test', action='store_true')
     parser.add_argument('--run', action='store_true')
     parser.add_argument('--suite', choices=['known', 'holdout-v1', 'scoped-regression-v1'], default='known')
-    parser.add_argument('--model', choices=[MODEL, 'phi4-mini:3.8b'], default=MODEL)
+    parser.add_argument('--model', choices=SCREENING_MODELS, default=MODEL)
     parser.add_argument('--prompt-version', choices=['baseline', 'evidence-v2', 'scoped-v3'], default='baseline')
     parser.add_argument('--resume', type=Path, help='Resume a matching evidence file in the fixed output directory')
     args = parser.parse_args()

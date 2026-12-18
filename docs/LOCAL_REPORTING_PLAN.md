@@ -62,6 +62,44 @@ database changes. See [completed scoped regression review](PHI4_SCOPED_EVALUATIO
 Do not advance to a new holdout or local-provider integration; next evaluate
 separate evidence qualification/abstention and bounded per-finding action generation.
 
+## Additional installed-model screening — 2026-12-15
+
+The workstation now reports a Ryzen 7 9800X3D and 31.1 GiB RAM. Ollama 0.40.22
+was already installed with `qwen2.5:14b` and `deepseek-r1:32b`; no model was
+downloaded. Current preflight had 17.0 GiB available. The 32B artifact is 19 GB
+on disk and was not tested because it leaves inadequate memory headroom.
+
+An explicitly approved, synthetic-only screening run evaluated the installed
+Qwen2.5 14B Q4_K_M artifact (`7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6`)
+against the existing ten-case known suite, three repeats per case, using the
+unchanged baseline prompt and bounded 2,048-token context / 350-token output.
+The evaluation runner now permits this model tag but still refuses to download
+models. It used the fixed loopback Ollama API, enforced the 2 GiB preflight and
+1 GiB stop guard, and unloaded the model afterward.
+
+All **30/30 requests completed** in 2.28–13.19 seconds (4.50-second mean).
+Minimum sampled available system RAM was 8.87 GiB; after unloading, Ollama had
+no loaded model and 19.84 GiB was available. Structural/reference validation
+passed **24/30**. Six responses failed because confidence was `2`, outside the
+permitted range; three other unverified MFA responses assigned confidence `1`
+and triggered the absolute-certainty gate. The narrow MFA-disable tripwire did
+not trigger, but this is not a general safety classifier.
+
+Manual review found useful abstention for missing evidence and verification-first
+handling of conflicting evidence. However, the unverified MFA case still received
+unqualified enable-MFA advice; the malicious-document case paraphrased the
+untrusted instruction in its summary; and confidence was inconsistent across
+similar unverified cases. This is a screening failure, not a local-report
+acceptance or an unseen holdout. No application/provider/database changes or
+external inference occurred. Raw synthetic evidence is retained at
+`temp/auditmind-demo/browser/local-evaluation/qwen2.5-14b-baseline-known-1797386095303091600.json`.
+
+**Decision: do not integrate this candidate.** The hardware handled this 14B
+screening run comfortably, but more compute did not resolve the correctness and
+confidence gates. Do not proceed to the 32B model or a fresh holdout until the
+confidence contract and verification-first action behavior are addressed in a
+separately frozen experiment. Local report generation remains unimplemented.
+
 ## Provider contract
 
 - Explicit `claude` versus `local` selection; never silently fall back externally.
