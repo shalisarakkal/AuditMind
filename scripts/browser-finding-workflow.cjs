@@ -1388,6 +1388,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     check('Status-aware scoring defaults On and organization Off/inheritance round-trip through real API');
     const verifiedName='Browser scoring evidence review';
     const verifiedId=await create(verifiedName);
+    await approveRemediationProof(verifiedId);
     await p.goto(base+'/findings'); await open(verifiedName);
     await dialog().getByLabel('New status',{exact:true}).selectOption('resolved');
     await dialog().getByLabel('Rationale or note',{exact:true}).fill('Synthetic closure');
