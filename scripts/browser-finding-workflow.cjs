@@ -718,6 +718,21 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     await expect(p.getByLabel('Exact duplicate files',{exact:true})).toHaveValue('ask');
     check('Skipped duplicates are visible in Activity; resetting the organization override restores Ask');
     async function create(description) {const response=await admin.request(list,'POST',{domain:'network_config',severity:'high',description,source:'synthetic-workflow'}); assert.equal(response.status,201); return response.body.id;}
+    async function approveRemediationProof(id) {
+      const endpoint=`${list}/${id}/remediation-proof`;
+      const workflow=(await admin.request(`${list}/${id}/workflow`)).body;
+      const current=(await admin.request(endpoint)).body;
+      const submission=await admin.request(endpoint,'POST',{
+        expected_version:current.version,expected_workflow_version:workflow.version,
+        source_reference:'https://evidence.example.test/synthetic-workflow-retest',
+        observed_at:new Date().toISOString(),note:'Synthetic browser test evidence; no real remediation claim'});
+      assert.equal(submission.status,200,JSON.stringify(submission.body));
+      const review=await admin.request(endpoint+'/review','POST',{
+        expected_version:submission.body.version,expected_workflow_version:workflow.version,
+        decision:'approved',note:'Synthetic test reviewer approval',
+        evidence_reviewed:true,self_review_acknowledged:true});
+      assert.equal(review.status,200,JSON.stringify(review.body));
+    }
     const a=await create('Manual workflow A'), b=await create('Manual workflow B');
     // Seed one genuinely imported finding through the real upload endpoint.
     let authorization;
@@ -861,6 +876,7 @@ async function free(port) { await new Promise((resolve,reject) => { const server
     check('Admin manually creates a finding in the UI and archives that finding independently');
     const literalName='` Browser count verification';
     const literalId=await create(literalName);
+    await approveRemediationProof(literalId);
     await p.reload();
     await p.getByRole('searchbox',{name:'Filter finding',exact:true}).fill('`');
     await expect(p.getByText('1 finding matches',{exact:true})).toBeVisible();

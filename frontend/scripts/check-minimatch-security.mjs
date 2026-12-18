@@ -18,8 +18,13 @@ for (const [file, pattern, matches] of [
 // Bounded reproduction of GHSA-g3hv-75wg-m249: old code expands 256 patterns
 // despite a limit of 64. Eight segments keep the pre-fix reproduction small.
 const pattern = Array(8).fill("**/../a/b").join("/");
-const compiled = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 64 });
-assert.ok(compiled.set.length <= 64, `Preprocessing exceeded limit: ${compiled.set.length} > 64`);
+let compiled;
+try {
+  compiled = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 64 });
+} catch (error) {
+  assert.ok(error instanceof RangeError && /too many patterns/.test(error.message), error);
+}
+if (compiled) assert.ok(compiled.set.length <= 64, `Preprocessing exceeded limit: ${compiled.set.length} > 64`);
 // Exercise the actual consumer with a dotfile in a fresh inferred TS project.
 const fixture = mkdtempSync(join(tmpdir(), "auditmind-eslint-security-"));
 const filePath = join(fixture, ".dependency-security.ts");
