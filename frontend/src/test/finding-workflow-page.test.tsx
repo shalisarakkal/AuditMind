@@ -200,8 +200,8 @@ describe("Findings workflow list", () => {
       }),
     });
     const section = await screen.findByRole("region", { name: "Risk acceptance notifications" });
-    expect(within(section).getByText(/Overdue: Expired risk/)).toBeVisible();
-    expect(within(section).getByText(/Due soon: Upcoming risk/)).toBeVisible();
+    expect(await within(section).findByText(/Overdue: Expired risk/)).toBeVisible();
+    expect(await within(section).findByText(/Due soon: Upcoming risk/)).toBeVisible();
     fireEvent.click(within(section).getAllByRole("button", { name: "View finding" })[0]);
     await waitFor(() => {
       const request = fetchMock.mock.calls.filter(([url]) => url.includes("/findings?")).at(-1)![0];
