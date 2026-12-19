@@ -32,6 +32,8 @@ def test_proof_migration_roundtrip_drift_and_retention_guard():
             c.commit()
             assert c.scalar(text("SELECT count(*) FROM remediation_proofs")) == 0
             assert c.scalar(text("SELECT workflow_version FROM findings WHERE id=:id"), {"id": finding}) == 0
+            command.upgrade(config, "head")
+            c.commit()
             config.attributes.pop("version_table_schema")
             command.check(config)
             c.commit()
