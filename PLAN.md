@@ -2,16 +2,16 @@
 
 PB-1.4: [organization-managed asset context](docs/ASSET_CONTEXT.md) is delivered in `39a6595` plus index follow-up `fd9a140`, with [all four hosted Linux checks passing](https://github.com/shalisarakkal/AuditMind/actions/runs/43789429856). The last documented local schema is 0062 (21 November); this status refresh did not verify the local database. The earlier PB-1.4 activation was at 0060. Existing context defaults remain Unassigned/Unknown.
 
-## Current delivery and next work - 18 December 2026
+## Current delivery and next work - 19 December 2026
 
 | Scope | Current status |
 | --- | --- |
 | Stage A reviewed native consolidation | Delivered and locally activated; separate default-off organization opt-in. Manual owner acceptance remains TODO/deferred. |
 | Stage B single-finding scanner-field publication | Delivered in `15ad820`; authorized Publish/Undo, retained snapshots, source/proof/lifecycle guards, atomic consumer invalidation and guarded UI. |
-| Hosted verification | PB-2.3 work queues are committed in `c273813` with follow-up `fa2b6e7`. Current `main` commit `b2a6b71` passed [all four CI jobs in run 105](https://github.com/shalisarakkal/AuditMind/actions/runs/50396929173), including the browser workflow. |
+| Hosted verification | PB-2.4 and the validated browser harness changes are in current `main` commit `e39a669`; [all four CI jobs passed in run 108](https://github.com/shalisarakkal/AuditMind/actions/runs/50429838554), including backend, frontend, browser and dependency audit. |
 | Local activation | Last documented local schema is `0062` (21 November). Its backup/inventory evidence is historical and was not rechecked in this status update; other installations require separate migration and activation checks. |
 | PB-1.3 remaining scope | Additional reviewed source mappings, group payload publication and automatic reconciliation remain future work. Bounded Stage A/B delivery does not close the entire backlog item. |
-| Current engineering item | PB-2.1, PB-2.2 and PB-2.3 are delivered. PB-2.4 in-app risk-review reminders are implemented locally and passed focused tests plus the 122-check browser acceptance; hosted CI is pending. |
+| Current engineering item | PB-2.1 through PB-2.4 are delivered. No subsequent engineering milestone is approved; pilot, manual-acceptance, deployment/operations and capacity gates remain open or deferred. |
 
 **Cleanup delivered:** roadmap/backlog/handoff now separate current Stage A/B delivery from historical checkpoints. The seven moderate frontend development-chain findings are remediated; full and production audits report zero vulnerabilities. Clean install, the reproduced security regression, real parser compatibility, 602 frontend tests, lint, TypeScript and isolated production build pass. See [dependency remediation and evidence](docs/FRONTEND_DEPENDENCY_REMEDIATION.md). Dependency cleanup `1eacedc` passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/43756657580). PB-1.4 passed its own exact-commit CI; this earlier run was not reused for the new feature.
 
@@ -23,11 +23,11 @@ See [publication actions](docs/OBSERVATION_PUBLICATION_ACTIONS.md), [release gat
 
 The dated entries below are retained as delivery evidence. Their then-pending work and then-current schema do not override the current delivery table. Original heading anchors are preserved.
 
-## Current next sequence - 18 December 2026
+## Current next sequence - 19 December 2026
 
-1. PB-2.1 and PB-2.2 are delivered; PB-2.3 remediation work queues are committed and included in the successful current-main CI run.
-2. PB-2.4 in-app risk-acceptance review notifications are the next product milestone; email remains out of scope until preferences and delivery operations are designed.
-3. PB-0.2 pilot approval, Stage A manual acceptance, deployment-specific operations/security gates, broader evidence-qualified scoring and SaaS load acceptance remain open or deferred release gates.
+1. PB-2.1 through PB-2.4 are delivered; commit `e39a669` passed all four hosted CI jobs in run 108.
+2. Resolve or explicitly retain PB-0.2 pilot approval, Stage A manual acceptance, deployment-specific operations/security gates, broader evidence-qualified scoring and SaaS load acceptance.
+3. Keep email and remaining PB-1.3 scope deferred until their requirements and owner approval are explicit.
 
 ## PB-1.3 consolidation/publication design - 11 November 2026
 

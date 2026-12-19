@@ -8,11 +8,11 @@ are authoritative for committed scope and delivery state. Capabilities below
 must not be described as missing or release-ready without checking those records
 and the implementation.
 
-The latest verified committed code baseline is `b2a6b71` on `main`; all four
-hosted CI jobs passed in [run 105](https://github.com/shalisarakkal/AuditMind/actions/runs/50396929173).
-The local worktree also contains the PB-2.4 in-app risk-review reminder
-implementation, which passed focused tests and the 122-check browser acceptance;
-hosted CI is pending. Neither verification closes pilot, deployment, production
+The latest verified committed code baseline is `e39a669` on `main`; all four
+hosted CI jobs passed in [run 108](https://github.com/shalisarakkal/AuditMind/actions/runs/50429838554).
+PB-2.4 in-app risk-review reminders and the validated browser harness updates
+are included in that commit. Focused local tests and the 122-check browser
+acceptance also passed. These checks do not close pilot, deployment, production
 operations, or capacity gates.
 
 ## Capabilities already present
@@ -31,6 +31,7 @@ product includes:
 - Optional evidence-coverage qualification and stored dashboard snapshots,
   separate from deterministic scoring and optional AI assessment.
 - Remediation work queues delivered in PB-2.3.
+- Persistent in-app risk-review reminders delivered in PB-2.4.
 
 These are bounded capabilities; they do not imply that every import source,
 control mapping, workflow integration, or deployment target is supported. See
@@ -39,12 +40,12 @@ and [Phase 3 closure](PHASE3_CLOSURE.md) for implementation scope.
 
 ## Immediate work and open decisions
 
-The next engineering item is PB-2.4: in-app risk-acceptance review notifications.
-The intended behavior is idempotent notification candidates, visible overdue
-acceptances, authorized review, no automatic extension or renewal, and
-observable delivery failures. Email remains deferred until notification
-preferences and delivery operations are designed. See
-[PB-2.4](PRODUCT_BACKLOG.md#pb-24--add-risk-acceptance-review-notifications).
+PB-2.4 is delivered and verified in hosted CI. It provides idempotent
+per-recipient in-app reminders, visible overdue acceptances, authorized review,
+no automatic extension or renewal, and observable failures. Email remains
+deferred until notification preferences and delivery operations are designed.
+No subsequent engineering milestone is approved; the next action is to resolve
+or explicitly retain the open release gates.
 
 Other open work is not automatically part of the next engineering milestone:
 
@@ -106,7 +107,7 @@ added to the backlog.
 
 ## Suggested sequencing
 
-1. Deliver and validate PB-2.4 within its approved in-app-only scope.
+1. PB-2.4 is delivered and verified within its approved in-app-only scope.
 2. Resolve or explicitly retain the pilot, manual-acceptance and deployment
    gates; keep them separate from feature completion.
 3. Prioritize remaining PB-1.3 work only with reviewed acceptance criteria and

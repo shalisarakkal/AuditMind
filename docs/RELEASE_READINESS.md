@@ -1,18 +1,14 @@
 # Release readiness and code review
 
-## Latest code verification - 18 December 2026
+## Latest code verification - 19 December 2026
 
-Current `main` commit `b2a6b71` passed all four hosted CI jobs in
-[run 105](https://github.com/shalisarakkal/AuditMind/actions/runs/50396929173).
+Current `main` commit `e39a669` passed all four hosted CI jobs in
+[run 108](https://github.com/shalisarakkal/AuditMind/actions/runs/50429838554).
 The local full finding-workflow browser acceptance passed 122 checks. PB-2.3
-remediation work queues are in the tested commit history. This verifies the
-current code at that commit; it does not close pilot, deployment, production
-security, operations, live-provider or SaaS-capacity gates.
-
-The PB-2.4 in-app risk-review notification implementation is currently in the
-local worktree and has passed focused tests and the same 122-check browser
-acceptance. It is not part of commit `b2a6b71` or run 105; hosted CI remains
-pending for that change.
+work queues and PB-2.4 risk-review reminders are in the tested commit history.
+This verifies the current code at that commit; it does not close pilot,
+deployment, production security, operations, live-provider or SaaS-capacity
+gates.
 
 The target environment and release scope remain undecided in the latest
 documented release-gate reconciliation below. Revalidate those decisions and
