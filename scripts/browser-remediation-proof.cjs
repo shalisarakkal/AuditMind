@@ -4,10 +4,10 @@ const path = require('node:path');
 const {expect} = require('../frontend/node_modules/playwright/test');
 const {default:AxeBuilder} = require('../frontend/node_modules/@axe-core/playwright');
 
-module.exports = async function({page:p,admin,viewer,base,org,check,output}) {
+module.exports = async function({page:p,admin,viewer,base,api,org,check,output}) {
   const description='PB21 synthetic remediation proof';
   const created=await admin.request(org+'/findings','POST',{domain:'network_config',severity:'high',description});
-  assert.equal(created.status,201);
+  assert.equal(created.status,201,JSON.stringify(created.body));
   const id=created.body.id, endpoint=org+'/findings/'+id;
   const address=base+'/findings?org='+org.split('/').at(-1)+'&finding_id='+id;
   const workflowBefore=(await admin.request(endpoint+'/workflow')).body;
@@ -30,7 +30,7 @@ module.exports = async function({page:p,admin,viewer,base,org,check,output}) {
   const proofRoute='**/findings/'+id+'/remediation-proof';
   await p.route(proofRoute,async route=>{
     if(route.request().method()!=='POST')return route.continue();
-    const committed=await route.fetch(); assert.equal(committed.status(),200);
+    const committed=await route.fetch({url:route.request().url().replace(base,api)}); assert.equal(committed.status(),200);
     await route.fulfill({status:503,json:{detail:'Synthetic response loss after commit'}});
   });
   await panel.getByRole('button',{name:'Submit remediation proof',exact:true}).click();

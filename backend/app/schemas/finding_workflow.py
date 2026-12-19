@@ -105,3 +105,18 @@ class HistoryRead(BaseModel):
     created_at: datetime
     before_assignee_label: str | None = None
     after_assignee_label: str | None = None
+
+
+class RiskReviewNotificationRead(BaseModel):
+    id: UUID
+    finding_id: UUID
+    finding_label: str
+    risk_review_date: date
+    review_expires_at: datetime
+    overdue: bool
+    created_at: datetime
+
+
+class RiskReviewNotificationPage(BaseModel):
+    items: list[RiskReviewNotificationRead]
+    total: int

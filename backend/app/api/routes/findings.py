@@ -35,7 +35,15 @@ from app.schemas.finding import FindingAssigneeFacet, FindingCreate, FindingFace
 from app.schemas.ingestion import ImportResponse
 from app.services.archive_service import archiving_fields, unfinished_archives
 from app.services.events import record_event
-from app.schemas.finding_workflow import HistoryRead, WorkflowBulk, WorkflowRead, WorkflowStatus, WorkflowTarget, WorkflowUpdate
+from app.schemas.finding_workflow import (
+    HistoryRead,
+    RiskReviewNotificationPage,
+    WorkflowBulk,
+    WorkflowRead,
+    WorkflowStatus,
+    WorkflowTarget,
+    WorkflowUpdate,
+)
 from app.schemas.remediation_proof import ProofSubmission as RemediationSubmission, ProofDecision as RemediationDecision
 from app.models.finding_history import FindingHistory
 from app.models.finding_observation import FindingObservation
@@ -43,7 +51,8 @@ from app.models.remediation_proof import RemediationProof
 from app.schemas.finding_observation import FindingObservationRead
 from app.schemas.observation_publication import PublicationPreviewRequest
 from app.services.finding_workflow import get_finding, read_history, read_workflow, update_workflows
-from app.services.workflow_deadlines import deadline_now
+from app.services.workflow_deadlines import deadline_expiry_expression, deadline_now
+from app.services.risk_review_notifications import read_notifications, refresh_notifications
 from app.services import list_pages
 from app.db.list_sort import severity_rank, finding_text_size, TEXT_SORT_BYTES
 
@@ -147,6 +156,29 @@ def bulk_finding_workflow(org_id: uuid.UUID, payload: WorkflowBulk,
     return update_workflows(db, org_id, membership, payload.targets, payload.patch)
 
 
+@router.post("/findings/risk-review-notifications/refresh", status_code=status.HTTP_204_NO_CONTENT)
+def risk_review_notification_refresh(
+    org_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _: OrgMembership = Depends(require_org_member),
+):
+    refresh_notifications(db, org_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/findings/risk-review-notifications", response_model=RiskReviewNotificationPage)
+def risk_review_notifications(
+    org_id: uuid.UUID,
+    response: Response,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    member: OrgMembership = Depends(require_org_member),
+):
+    response.headers["Cache-Control"] = "no-store"
+    return read_notifications(db, org_id, member, limit=limit, offset=offset)
+
+
 # Most severe first (critical = 0).
 _SEVERITY_RANK = severity_rank(Finding.severity)
 _DOMAIN_RANK = case(*((Finding.domain == domain, rank) for rank, domain in enumerate(Domain)))
@@ -173,8 +205,8 @@ _WORKFLOW_LABELS = {"open": "Open", "accepted_risk": "Accepted risk", "mitigated
 _ASSIGNEE_LABEL = (select(func.coalesce(User.name, User.email)).join(OrgMembership, OrgMembership.user_id == User.id)
     .where(User.id == Finding.assignee_id, OrgMembership.org_id == Finding.org_id, User.is_active.is_(True))
     .correlate(Finding).scalar_subquery())
-_DUE_EXPIRY = func.coalesce(Finding.due_expires_at, func.timezone("America/New_York", cast(Finding.due_date + 1, DateTime)))
-_REVIEW_EXPIRY = func.coalesce(Finding.risk_review_expires_at, func.timezone("America/New_York", cast(Finding.risk_review_date + 1, DateTime)))
+_DUE_EXPIRY = deadline_expiry_expression(Finding.due_date, Finding.due_expires_at)
+_REVIEW_EXPIRY = deadline_expiry_expression(Finding.risk_review_date, Finding.risk_review_expires_at)
 _RISK_REVIEW_WINDOW = timedelta(days=7)
 FindingSort = Literal["severity", "domain", "finding", "category", "asset", "source", "created", "workflow_status", "assignee", "due_date", "risk_review_date"]
 _SORT_COLUMNS = {

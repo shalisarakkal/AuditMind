@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {expect}=require('../frontend/node_modules/playwright/test');
 const {default:AxeBuilder}=require('../frontend/node_modules/@axe-core/playwright');
-module.exports=async function({page:p,admin,viewer,base,org,check}){
+module.exports=async function({page:p,admin,viewer,base,api,org,check}){
  const name='PB14 managed-context synthetic host';
  const created=await admin.request(org+'/assets','POST',{type:'server',hostname:name,environment:'scanner-production',criticality:'source-high'});assert.equal(created.status,201);
  const id=created.body.id,endpoint=org+'/assets/'+id+'/context',url=base+'/assets?org='+org.split('/').at(-1)+'&hostname='+encodeURIComponent(name);
@@ -31,7 +31,7 @@ module.exports=async function({page:p,admin,viewer,base,org,check}){
  check('Stale asset context saves preserve edits and require an application-level reload/discard decision');
  d=await open();await d.getByLabel('Organization-managed environment',{exact:true}).fill('Committed with lost response');await d.getByLabel('Change rationale',{exact:true}).fill('Synthetic response loss');
  let intercepted=0;const pattern='**/api/v1'+endpoint;
- await p.route(pattern,async route=>{if(route.request().method()==='PATCH'){intercepted++;const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');}else await route.continue();});
+ await p.route(pattern,async route=>{if(route.request().method()==='PATCH'){intercepted++;const response=await route.fetch({url:route.request().url().replace(base,api)});assert.equal(response.status(),200);await route.abort('failed');}else await route.continue();});
  try{await d.getByRole('button',{name:'Save context',exact:true}).click();await expect(d.getByRole('alert')).toContainText('Outcome unknown');await d.getByRole('button',{name:'Close and refresh',exact:true}).click();await expect(d).not.toBeVisible();}finally{await p.unroute(pattern);}
  assert.equal(intercepted,1);saved=(await admin.request(endpoint)).body;assert.equal(saved.version,3);assert.equal(saved.environment,'Committed with lost response');
  const history=(await admin.request(endpoint+'/history')).body;assert.deepEqual(history.map(x=>x.version),[3,2,1]);

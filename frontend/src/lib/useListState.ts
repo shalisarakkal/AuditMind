@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { browserTimezone } from "./findingWorkflow";
 
 export type SortOrder = "asc" | "desc";
-export type FindingQueue = "assigned_to_me" | "overdue" | "pending_verification" | "risk_review_soon" | "unassigned";
+export type FindingQueue = "assigned_to_me" | "overdue" | "pending_verification" | "risk_review_soon" | "risk_review_overdue" | "unassigned";
 
 // Not the endpoint's: which org the address's sort and filters belong to.
 const ORG_KEY = "org";
@@ -118,6 +118,7 @@ export function useListState(pageSize: number, orgId: string) {
           if (queue === "overdue") next.set("overdue", "due");
           if (queue === "pending_verification") next.set("verification_state", "pending");
           if (queue === "risk_review_soon") next.set("risk_review_due", "soon");
+          if (queue === "risk_review_overdue") next.set("overdue", "risk_review");
           if (queue === "unassigned") next.set("assignee", "unassigned");
         }),
       /** Sort by `column` (the order always written: some lists default to

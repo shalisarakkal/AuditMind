@@ -15,6 +15,7 @@ from app.models.finding import Finding
 from app.models.finding_verification import OrganizationRiskPolicy, FindingVerification
 from app.models.remediation_proof import RemediationProof
 from app.models.finding_history import FindingHistory
+from app.models.risk_review_notification import RiskReviewNotification
 from app.models.finding_observation import FindingObservation
 from app.models.observation_publication import ObservationPublicationDecision, ObservationPublicationSnapshot, ObservationPublicationState, ObservationPublicationDependency, OrganizationPublicationSettings, OrganizationPublicationRevision
 from app.models.finding_identity_binding import IdentityTool, ObservationIdentityBinding

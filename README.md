@@ -1,14 +1,15 @@
 # AuditMind AI
 
-Current local application baseline: PB-2.1 remediation proof review is implemented in `702ef03`, passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/44825416468), and is activated locally at schema 0062 after a verified backup. PB-2.2 workflow transition enforcement is delivered. PB-2.3 remediation work queues are implemented locally and awaiting scoped commit/hosted CI verification; PB-2.4 risk-acceptance notifications are next after that release gate. See [current status and next work](docs/PROJECT_STATUS_AND_NEXT_STEPS.md). Earlier delivery and migration checkpoints are documented below and in the linked feature records.
+Latest verified committed code baseline: `b2a6b71` on `main`; [all four hosted CI jobs passed](https://github.com/shalisarakkal/AuditMind/actions/runs/50396929173). PB-2.1 remediation proof, PB-2.2 workflow transitions and PB-2.3 remediation work queues are delivered. PB-2.4 in-app risk-review reminders are implemented in the current worktree and passed local backend, frontend and 122-check browser validation; hosted CI is pending. The last documented local database activation was schema 0062 on 21 November; it was not rechecked in this status update. See [current status and next work](docs/PROJECT_STATUS_AND_NEXT_STEPS.md). Earlier delivery and migration checkpoints are documented below and in the linked feature records.
 
 
 Current-risk scoring: [verified status-aware policy and Dashboard tabs](docs/STATUS_AWARE_SCORING.md).
 The Platform policy defaults On, with organization Inherit/On/Off overrides.
 Resolved/False positive exclusions require current administrator-approved proof;
 Mitigated retains full risk. Findings-based and Evidence-based Dashboard tabs
-separate known risk from qualified coverage. Status-aware scoring was introduced in migration 0045; run migrations through
-the current head (0050).
+separate known risk from qualified coverage. Status-aware scoring was introduced
+in migration 0045. Deployments must be migrated to the current Alembic head
+before running the updated application; not every installation is at that head.
 
 Finding identity: [native Nessus candidates and reviewed bindings](docs/FINDING_IDENTITY.md)
 add explicit organization-admin tool/asset review at migration 0046. New uploads

@@ -7,6 +7,7 @@ import ImportStatus from "@/components/ImportStatus";
 import FindingSuppressionDialog, { type SuppressionTarget } from "@/components/FindingSuppressionDialog";
 import SuppressedFindingsDialog from "@/components/SuppressedFindingsDialog";
 import FindingWorkflowDialog from "@/components/FindingWorkflowDialog";
+import RiskReviewNotifications from "@/components/RiskReviewNotifications";
 import FindingControlLink from "@/components/FindingControlLink";
 import FindingReference from "@/components/FindingReference";
 import FindingActionDialog from "@/components/FindingActionDialog";
@@ -58,6 +59,7 @@ const REMEDIATION_QUEUES: { id: FindingQueue; label: string }[] = [
   { id: "overdue", label: "Overdue" },
   { id: "pending_verification", label: "Pending verification" },
   { id: "risk_review_soon", label: "Risk review due soon" },
+  { id: "risk_review_overdue", label: "Risk review overdue" },
   { id: "unassigned", label: "Unassigned" },
 ];
 const SEVERITY_OPTIONS = SEVERITY_ORDER.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }));
@@ -96,6 +98,7 @@ function Findings() {
   const selection = useSelection(list, org.id, 500);
   useReloadOnImport(selection.clear);
   const [workflow, setWorkflow] = useState<{ scope: string; ids: string[]; names: string[] } | null>(null);
+  const [notificationRefreshKey, setNotificationRefreshKey] = useState(0);
   const [bulk, setBulk] = useState<{ request: BulkRequest; ids: string[]; names: string[]; scope: string } | null>(null);
   const [suppression, setSuppression] = useState<SuppressionTarget | null>(null);
   const [suppressedOpen, setSuppressedOpen] = useState(false);
@@ -179,13 +182,19 @@ function Findings() {
         {queue === "assigned_to_me" && me.loading && <p role="status" className="text-sm">Loading your account…</p>}
         {queue === "assigned_to_me" && me.error && <p role="alert" className="text-sm text-red-300">Could not load your account: {me.error} <button type="button" className="text-cyan underline" onClick={me.reload}>Retry</button></p>}
       </section>
+      {!org.archived && <RiskReviewNotifications
+        orgId={org.id}
+        role={org.role}
+        refreshKey={notificationRefreshKey}
+        onViewFinding={id => list.setText("finding_id", id)}
+      />}
       {suppressedOpen && <SuppressedFindingsDialog orgId={org.id} orgName={org.name} role={org.role} onClose={() => setSuppressedOpen(false)} onSaved={() => { reload(); facets.reload(); selection.clear(); }} />}
       {suppression && <FindingSuppressionDialog key={suppression.finding_id} orgId={org.id} orgName={org.name} target={suppression} onClose={() => setSuppression(null)} onSaved={() => { setSuppression(null); reload(); facets.reload(); selection.clear(); }} />}
       <ImportStatus page="findings" />
       <JobStatus />
       {writer && addingOrg === org.id && <AddFindingDialog key={org.id} orgId={org.id} orgName={org.name} onClose={() => setAddingOrg(null)} onSaved={() => { reload(); facets.reload(); selection.clear(); }} />}
       {workflow?.scope === workflowScope && <FindingWorkflowDialog key={workflowScope} orgId={org.id} orgName={org.name} role={org.role}
-        ids={workflow.ids} names={workflow.names} onClose={() => setWorkflow(null)} onSaved={() => { reload(); facets.reload(); selection.clear(); }} />}
+        ids={workflow.ids} names={workflow.names} onClose={() => setWorkflow(null)} onSaved={() => { reload(); facets.reload(); selection.clear(); setNotificationRefreshKey(value => value + 1); }} />}
       {writer && confirming && <FindingActionDialog title={confirming.path.endsWith('/archive') ? "Archive this finding" : "Confirm finding action"} orgName={org.name} onClose={() => setConfirming(null)}><JobConfirm request={confirming} onClose={() => setConfirming(null)} /></FindingActionDialog>}
 
       <div className="space-y-3">

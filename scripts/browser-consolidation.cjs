@@ -2,14 +2,14 @@
 const assert=require('node:assert/strict');
 const {expect}=require('../frontend/node_modules/playwright/test');
 const {default:AxeBuilder}=require('../frontend/node_modules/@axe-core/playwright');
-module.exports=async function({page:p,admin,viewer,base,org,list,check}) {
+module.exports=async function({page:p,admin,viewer,base,api,org,list,check}) {
   const name='Consolidation browser retest',root=org+'/finding-consolidations';
   await p.goto(base+'/findings');
   const tool=await admin.request(org+'/identity-tools','POST',{name:'Consolidation acceptance scanner',rationale:'Isolated acceptance'});
   assert.equal(tool.status,201);
   async function imported(host,ip,filename){
     const xml=`<?xml version="1.0"?><NessusClientData_v2><Report name="Group"><ReportHost name="${host}"><HostProperties><tag name="host-ip">${ip}</tag></HostProperties><ReportItem port="443" protocol="tcp" severity="3" pluginID="903211" pluginName="${name}" pluginFamily="General" /></ReportHost></Report></NessusClientData_v2>`;
-    const response=await p.request.post(base+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:filename,mimeType:'text/xml',buffer:Buffer.from(xml)}}});
+    const response=await p.request.post(api+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:filename,mimeType:'text/xml',buffer:Buffer.from(xml)}}});
     assert.equal(response.status(),201);const scan=(await response.json()).scan_id;
     const rows=(await admin.request(list+'?q='+encodeURIComponent(name))).body.items;
     const finding=rows.find(row=>row.scan_id===scan);assert.ok(finding);
@@ -56,8 +56,16 @@ module.exports=async function({page:p,admin,viewer,base,org,list,check}) {
   await apply().getByLabel('Review rationale',{exact:true}).fill('Review both native members and source ownership');await apply().getByRole('checkbox').check();
   const bodies=[];
   await p.route('**/finding-consolidations/apply',async route=>{bodies.push(route.request().postData());
-    if(bodies.length===1){await new Promise(resolve=>setTimeout(resolve,350));await route.fetch();await route.abort('failed');}
-    else await route.continue();});
+    if(bodies.length===1){
+      await new Promise(resolve=>setTimeout(resolve,350));
+      const committed=await route.fetch({url:route.request().url().replace(base,api)});
+      assert.equal(committed.status(),200);
+      await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'Synthetic response loss after commit'})});
+    } else {
+      const response=await route.fetch({url:route.request().url().replace(base,api)});
+      await route.fulfill({response});
+    }
+  });
   await apply().getByRole('button',{name:'Consolidate pair',exact:true}).click();
   await expect(apply().getByRole('button',{name:'Cancel',exact:true})).toBeDisabled();
   await p.keyboard.press('Escape');await expect(apply()).toBeVisible();

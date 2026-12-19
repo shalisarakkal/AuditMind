@@ -243,6 +243,18 @@ export type Page<T> = { items: T[]; total: number; next_cursor?: string | null; 
 export type AssetFacets = { type: string[]; subtype: string[]; environment: string[]; criticality: string[] };
 export type FindingFacets = { source: string[]; has_manual_findings?: boolean; workflow_status?: import("./findingWorkflow").WorkflowStatus[]; assignee?: { value: string; label: string }[] };
 
+export type RiskReviewNotification = {
+  id: string;
+  finding_id: string;
+  finding_label: string;
+  risk_review_date: string;
+  review_expires_at: string;
+  overdue: boolean;
+  created_at: string;
+};
+
+export type RiskReviewNotificationPage = { items: RiskReviewNotification[]; total: number };
+
 export type FindingPage = Page<FindingListItem> & {
   /** Findings per domain for the same search, whatever the domain filter. */
   domain_counts: Partial<Record<Domain, number>>;

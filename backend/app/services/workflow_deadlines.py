@@ -1,8 +1,14 @@
 """Inclusive local calendar dates with immutable UTC expiry boundaries."""
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from sqlalchemy import DateTime, cast, func
 
 DEADLINE_TIMEZONE = "America/New_York"
+
+
+def deadline_expiry_expression(day, expires_at):
+    """Use stored author-zone expiry, retaining the legacy Eastern fallback."""
+    return func.coalesce(expires_at, func.timezone(DEADLINE_TIMEZONE, cast(day + 1, DateTime)))
 
 
 def deadline_today(now: datetime | None = None, zone: str = DEADLINE_TIMEZONE):

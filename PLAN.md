@@ -1,17 +1,17 @@
 # AuditMind AI — Delivery Plan
 
-PB-1.4: [organization-managed asset context](docs/ASSET_CONTEXT.md) is delivered in `39a6595` plus index follow-up `fd9a140`, with [all four hosted Linux checks passing](https://github.com/shalisarakkal/AuditMind/actions/runs/43789429856). The local application is now at schema 0062; the earlier PB-1.4 activation was at 0060. Existing context defaults remain Unassigned/Unknown.
+PB-1.4: [organization-managed asset context](docs/ASSET_CONTEXT.md) is delivered in `39a6595` plus index follow-up `fd9a140`, with [all four hosted Linux checks passing](https://github.com/shalisarakkal/AuditMind/actions/runs/43789429856). The last documented local schema is 0062 (21 November); this status refresh did not verify the local database. The earlier PB-1.4 activation was at 0060. Existing context defaults remain Unassigned/Unknown.
 
-## Current delivery and next work - 21 November 2026
+## Current delivery and next work - 18 December 2026
 
 | Scope | Current status |
 | --- | --- |
 | Stage A reviewed native consolidation | Delivered and locally activated; separate default-off organization opt-in. Manual owner acceptance remains TODO/deferred. |
 | Stage B single-finding scanner-field publication | Delivered in `15ad820`; authorized Publish/Undo, retained snapshots, source/proof/lifecycle guards, atomic consumer invalidation and guarded UI. |
-| Hosted verification | PB-1.5 implementation `e7546a7`: [all four Linux CI jobs passed](https://github.com/shalisarakkal/AuditMind/actions/runs/43906412468). PB-2.1 implementation `702ef03`: [all four hosted CI jobs passed](https://github.com/shalisarakkal/AuditMind/actions/runs/44825416468). |
-| Local activation | Local application is now at schema `0062`. A fresh custom-format pre-activation backup passed archive/revision/SHA-256 checks; inventory remains 6 organizations, 5,608,732 assets, 5,961,209 findings and 64 scans. Services rebuilt/restarted; API, readiness, login and authentication options return HTTP 200. New proof ledger is empty; other environments need separate coordination. |
+| Hosted verification | PB-2.3 work queues are committed in `c273813` with follow-up `fa2b6e7`. Current `main` commit `b2a6b71` passed [all four CI jobs in run 105](https://github.com/shalisarakkal/AuditMind/actions/runs/50396929173), including the browser workflow. |
+| Local activation | Last documented local schema is `0062` (21 November). Its backup/inventory evidence is historical and was not rechecked in this status update; other installations require separate migration and activation checks. |
 | PB-1.3 remaining scope | Additional reviewed source mappings, group payload publication and automatic reconciliation remain future work. Bounded Stage A/B delivery does not close the entire backlog item. |
-| Current engineering item | PB-2.1 and PB-2.2 are delivered; remediation proof is active locally at migration `0062`. PB-2.3 [remediation work queues](docs/PRODUCT_BACKLOG.md#pb-23--add-remediation-work-queues) are implemented locally and await scoped commit/hosted CI. PB-2.4 is next. |
+| Current engineering item | PB-2.1, PB-2.2 and PB-2.3 are delivered. PB-2.4 in-app risk-review reminders are implemented locally and passed focused tests plus the 122-check browser acceptance; hosted CI is pending. |
 
 **Cleanup delivered:** roadmap/backlog/handoff now separate current Stage A/B delivery from historical checkpoints. The seven moderate frontend development-chain findings are remediated; full and production audits report zero vulnerabilities. Clean install, the reproduced security regression, real parser compatibility, 602 frontend tests, lint, TypeScript and isolated production build pass. See [dependency remediation and evidence](docs/FRONTEND_DEPENDENCY_REMEDIATION.md). Dependency cleanup `1eacedc` passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/43756657580). PB-1.4 passed its own exact-commit CI; this earlier run was not reused for the new feature.
 
@@ -23,11 +23,11 @@ See [publication actions](docs/OBSERVATION_PUBLICATION_ACTIONS.md), [release gat
 
 The dated entries below are retained as delivery evidence. Their then-pending work and then-current schema do not override the current delivery table. Original heading anchors are preserved.
 
-## Current next sequence - 21 November 2026
+## Current next sequence - 18 December 2026
 
-1. PB-2.1 remediation proof review is complete, passed local and exact-commit hosted validation, and is activated in the local application at schema 0062. The proof ledger is empty; no organization policy was changed.
-2. PB-2.2, enforce and explain workflow transitions, is delivered. PB-2.3 remediation work queues are implemented locally and need scoped commit/hosted CI verification; see the [product backlog](docs/PRODUCT_BACKLOG.md#pb-23--add-remediation-work-queues).
-3. Stage A manual acceptance, PB-0.2 pilot/customer approval, production deployment and SaaS load acceptance remain deferred gates, separate from PB-2.2 implementation.
+1. PB-2.1 and PB-2.2 are delivered; PB-2.3 remediation work queues are committed and included in the successful current-main CI run.
+2. PB-2.4 in-app risk-acceptance review notifications are the next product milestone; email remains out of scope until preferences and delivery operations are designed.
+3. PB-0.2 pilot approval, Stage A manual acceptance, deployment-specific operations/security gates, broader evidence-qualified scoring and SaaS load acceptance remain open or deferred release gates.
 
 ## PB-1.3 consolidation/publication design - 11 November 2026
 

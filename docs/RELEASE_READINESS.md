@@ -1,6 +1,24 @@
 # Release readiness and code review
 
-## Current verified application - 11 November 2026
+## Latest code verification - 18 December 2026
+
+Current `main` commit `b2a6b71` passed all four hosted CI jobs in
+[run 105](https://github.com/shalisarakkal/AuditMind/actions/runs/50396929173).
+The local full finding-workflow browser acceptance passed 122 checks. PB-2.3
+remediation work queues are in the tested commit history. This verifies the
+current code at that commit; it does not close pilot, deployment, production
+security, operations, live-provider or SaaS-capacity gates.
+
+The PB-2.4 in-app risk-review notification implementation is currently in the
+local worktree and has passed focused tests and the same 122-check browser
+acceptance. It is not part of commit `b2a6b71` or run 105; hosted CI remains
+pending for that change.
+
+The target environment and release scope remain undecided in the latest
+documented release-gate reconciliation below. Revalidate those decisions and
+evidence for the intended deployment before calling the product release-ready.
+
+## Historical verified application - 11 November 2026
 
 Current committed application: `e4c7488c1a0b40a99bc20efe60a6663fac7f62d3`.
 All four exact-SHA Linux jobs passed in [run 43144443993](https://github.com/shalisarakkal/AuditMind/actions/runs/43144443993). The preceding
@@ -27,7 +45,7 @@ records historical review decisions; it alone does not suppress findings.
 CI uses preinstalled stable Chrome on Ubuntu 24.04. This is engineering evidence,
 not pilot, production, live-AI or SaaS-load acceptance.
 
-## Current release-gate checklist - 11 November 2026
+## Release-gate checklist - last reconciled 11 November 2026
 
 This is the current PB-0.1 reconciliation; dated baseline evidence remains below. Checkpoints below retain their original
 dates; old statements such as "not pushed", "frontend stopped" or "CI pending"
@@ -71,7 +89,7 @@ not a failed test or automatically part of the next release.
 
 | Gate | Status | Execution owner / approval authority (roles held by project owner) | Required evidence and next action |
 | --- | --- | --- | --- |
-| G-01: reviewed code and correctness CI | Current application `e4c7488` verified in all four hosted jobs | Engineering / project release owner | [run 43144443993](https://github.com/shalisarakkal/AuditMind/actions/runs/43144443993); preceding suppression delivery [run 43129300797](https://github.com/shalisarakkal/AuditMind/actions/runs/43129300797); [release review](SUPPRESSION_RELEASE_REVIEW.md). Bounded engineering verification does not grant production sign-off. |
+| G-01: reviewed code and correctness CI | Current `main` commit `b2a6b71` verified in all four hosted jobs | Engineering / project release owner | [run 50396929173](https://github.com/shalisarakkal/AuditMind/actions/runs/50396929173); historical PB-1.3 runs remain linked below. Bounded engineering verification does not grant production sign-off. |
 | G-02: release acceptance | Open | Project release owner / project release owner | Ownership is confirmed. Record release scope, risk dispositions and the release decision. The 23 October local-testing sign-off does not approve production. |
 | G-03: backup, restore and worker recovery | Local rehearsal verified; intended-deployment acceptance open | Operations with engineering support / project release owner | PB-0.3 passed ten synthetic operational checks plus five unit checks, using separate source/restore databases in a disposable cluster. Exact table/file checks, migration compatibility and real interrupted-job recovery pass. Select/validate actual deployment backup, secrets/roles, scale and approved recovery goals. [Evidence](RECOVERY_REHEARSAL.md). |
 | G-04: deployment and migration operations | Open; target undecided | Operations / project release owner | Select hosting/runtime identities; validate migrations, rollback, readiness and startup on the intended target. No hosting resource is selected or deployed here. |

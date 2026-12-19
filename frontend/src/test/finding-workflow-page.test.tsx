@@ -11,6 +11,8 @@ const item = (id: string, scan_id: string | null = null) => ({ id: `finding-${id
   domain: "network_config", severity: "high", description: id, source: "synthetic", created_at: "2026-10-23T00:00:00Z",
   asset_hostname: null, asset_ip: null, asset_cloud_id: null, workflow_status: "open", workflow_version: 0 });
 const routes = { "GET /orgs/org-1/import-profiles": () => [],
+  "POST /orgs/org-1/findings/risk-review-notifications/refresh": () => new Response(null, { status: 204 }),
+  "GET /orgs/org-1/findings/risk-review-notifications": () => ({ items: [], total: 0 }),
   "GET /orgs/org-1/findings": () => ({ items: [item("manual"), item("imported", "s1")], total: 2, domain_counts: { network_config: 2 } }),
   "GET /orgs/org-1/findings/facets": () => ({ source: ["synthetic"], workflow_status: ["open", "accepted_risk"], assignee: [{ value: "unassigned", label: "Unassigned" }] }) };
 
@@ -169,6 +171,12 @@ describe("Findings workflow list", () => {
       const query = new URL(request, "http://localhost").searchParams;
       expect(query.get("assignee")).toBe("unassigned");
     });
+
+    fireEvent.click(screen.getByRole("button", { name: "Risk review overdue" }));
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.filter(([url]) => url.includes("/findings?")).at(-1)![0];
+      expect(new URL(request, "http://localhost").searchParams.get("overdue")).toBe("risk_review");
+    });
   });
   it("allows more than 100 selections but caps workflow updates independently", async () => {
     await renderSignedIn(<FindingsPage />, "admin", { ...routes,
@@ -178,5 +186,44 @@ describe("Findings workflow list", () => {
     expect(screen.getByRole("button", { name: "Update selected workflow" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Archive selected" })).toBeEnabled();
     expect(screen.getByText(/Workflow updates support up to 100/)).toBeVisible();
+  });
+
+  it("shows overdue and upcoming review notifications and opens the finding in the current org", async () => {
+    const { fetchMock } = await renderSignedIn(<FindingsPage />, "admin", {
+      ...routes,
+      "GET /orgs/org-1/findings/risk-review-notifications": () => ({
+        items: [
+          { id: "notification-1", finding_id: "finding-overdue", finding_label: "Expired risk", risk_review_date: "2026-10-25", review_expires_at: "2026-10-26T00:00:00Z", overdue: true, created_at: "2026-10-20T00:00:00Z" },
+          { id: "notification-2", finding_id: "finding-soon", finding_label: "Upcoming risk", risk_review_date: "2026-10-30", review_expires_at: "2026-10-31T00:00:00Z", overdue: false, created_at: "2026-10-20T00:00:00Z" },
+        ],
+        total: 2,
+      }),
+    });
+    const section = await screen.findByRole("region", { name: "Risk acceptance notifications" });
+    expect(within(section).getByText(/Overdue: Expired risk/)).toBeVisible();
+    expect(within(section).getByText(/Due soon: Upcoming risk/)).toBeVisible();
+    fireEvent.click(within(section).getAllByRole("button", { name: "View finding" })[0]);
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.filter(([url]) => url.includes("/findings?")).at(-1)![0];
+      expect(new URL(request, "http://localhost").searchParams.get("finding_id")).toBe("finding-overdue");
+    });
+  });
+
+  it("reports notification preparation failures and allows an explicit retry", async () => {
+    let attempts = 0;
+    await renderSignedIn(<FindingsPage />, "admin", {
+      ...routes,
+      "POST /orgs/org-1/findings/risk-review-notifications/refresh": () => {
+        attempts += 1;
+        return attempts === 1
+          ? new Response(JSON.stringify({ detail: "Synthetic persistence failure" }), { status: 503 })
+          : new Response(null, { status: 204 });
+      },
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not prepare risk-review notifications: Synthetic persistence failure");
+    fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+    await screen.findByText("No accepted-risk reviews are due within seven days.");
+    expect(attempts).toBe(2);
   });
 });

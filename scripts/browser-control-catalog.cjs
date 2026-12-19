@@ -4,7 +4,7 @@ const path = require('node:path');
 const {expect} = require('../frontend/node_modules/playwright/test');
 const {default:AxeBuilder} = require('../frontend/node_modules/@axe-core/playwright');
 
-module.exports = async function({page:p,admin,viewer,session,base,org,check,output}) {
+module.exports = async function({page:p,admin,viewer,session,base,api,org,check,output}) {
   const platform = await session('platform');
   assert.equal((await admin.request('/platform/control-catalogs/baseline','POST',{})).status,403);
   await platform.page.goto(base+'/platform/controls');
@@ -83,7 +83,7 @@ module.exports = async function({page:p,admin,viewer,session,base,org,check,outp
   await d.getByLabel('Review rationale',{exact:true}).fill('Synthetic committed response loss');
   let submissions=0;
   await p.route('**/control-mapping/proposals',async route=>{
-    submissions++;const accepted=await route.fetch();assert.equal(accepted.status(),200);
+    submissions++;const accepted=await route.fetch({url:route.request().url().replace(base,api)});assert.equal(accepted.status(),200);
     await route.fulfill({status:503,json:{detail:'Synthetic committed response loss'}});
   });
   try {

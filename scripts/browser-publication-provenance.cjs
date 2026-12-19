@@ -2,12 +2,12 @@
 const assert=require('node:assert/strict');
 const {expect}=require('../frontend/node_modules/playwright/test');
 const {default:AxeBuilder}=require('../frontend/node_modules/@axe-core/playwright');
-module.exports=async function({page:p,admin,viewer,base,org,list,check}) {
+module.exports=async function({page:p,admin,viewer,base,api,org,list,check}) {
   const name='Read-only publication source example';
   const tool=await admin.request(org+'/identity-tools','POST',{name:'Read-only provenance scanner',rationale:'Isolated provenance acceptance'});assert.equal(tool.status,201);
   async function imported(severity,filename) {
     const xml=`<?xml version="1.0"?><NessusClientData_v2><Report name="Read only"><ReportHost name="publication-browser-source"><HostProperties><tag name="host-ip">10.77.31.1</tag></HostProperties><ReportItem port="443" protocol="tcp" severity="${severity}" pluginID="993177" pluginName="${name}" pluginFamily="General"><description>Read-only native source ${severity}</description></ReportItem></ReportHost></Report></NessusClientData_v2>`;
-    const response=await p.request.post(base+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:filename,mimeType:'text/xml',buffer:Buffer.from(xml)}}});
+    const response=await p.request.post(api+'/api/v1'+list+'/import',{headers:{Authorization:admin.authorization()},multipart:{confirm:'true',file:{name:filename,mimeType:'text/xml',buffer:Buffer.from(xml)}}});
     assert.equal(response.status(),201);return (await response.json()).scan_id;
   }
   const first=await imported(2,'publication-browser-original.nessus');await imported(4,'publication-browser-later.nessus');
