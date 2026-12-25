@@ -38,7 +38,9 @@ def first_sign_in(client, email, temporary) -> dict[str, str]:
         f"{AUTH}/change-password", json={"current_password": temporary, "new_password": NEW_PASSWORD}, headers=headers
     )
     assert resp.status_code == 204, resp.text
-    return headers
+    renewed = login(client, email, NEW_PASSWORD)
+    assert renewed.status_code == 200, renewed.text
+    return bearer(renewed.json()["access_token"])
 
 
 def events(db, type, org_id="any") -> list[Event]:

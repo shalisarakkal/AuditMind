@@ -38,6 +38,7 @@ const { chromium } = require('../frontend/node_modules/playwright');
       }
       if (endpoint === '/orgs') return respond([]);
       if (endpoint === '/worker-status') return respond({ running: true });
+      if (endpoint === '/platform/branding') return respond({ sidebar_logo_size: 'medium', version: 'none' });
       if (endpoint === '/platform/security') return respond({ values: defaults, changed: [], below: defaults });
       if (endpoint === '/auth/options') return respond({ public_signup: false });
       throw new Error(`Unexpected intercepted API request: ${request.method()} ${endpoint}`);

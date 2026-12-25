@@ -77,7 +77,12 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     async function temporary(page) {
       const panel = page.getByRole('group', { name: 'Temporary password', exact: true });
       await expect(panel).toBeVisible();
-      const value = await panel.locator('code').innerText();
+      const field = panel.getByLabel('Temporary password value', { exact: true });
+      await expect(field).toHaveAttribute('type', 'password');
+      const value = await field.inputValue();
+      await panel.getByRole('button', { name: 'Show temporary password', exact: true }).click();
+      await expect(field).toHaveAttribute('type', 'text');
+      await panel.getByRole('button', { name: 'Hide temporary password', exact: true }).click();
       await panel.getByRole('button', { name: 'Done', exact: true }).click();
       return value;
     }
@@ -345,7 +350,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await rp.screenshot({ path: path.join(output, 'accounts-after-purge.png'), fullPage: true });
     const ownRoot = rp.getByRole('row').filter({ hasText: seed.root_email });
     assert.deepEqual(await ownRoot.getByRole('button').allTextContents(), ['Edit']);
-    await rp.locator('button[aria-haspopup="menu"]').click();
+    await rp.locator('button[aria-haspopup="menu"][title="root@phase2e.example"]').click();
     await rp.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
     await rp.waitForURL('**/login');
     assert.equal((await rootCtx.cookies()).filter(c => c.name === 'auditmind_session').length, 0);

@@ -29,6 +29,9 @@ const AxeBuilder = require('../frontend/node_modules/@axe-core/playwright').defa
         if (endpoint === '/auth/me') return send({ id: 'fixture-user', name: 'Fixture user', email: 'fixture@example.com', is_sysadmin: scenario === 'platform', must_change_password: false });
         if (endpoint === '/orgs') return send([{ id: 'sa01', name: 'SA01', role: scenario === 'viewer' ? 'viewer' : 'admin', archived: false }]);
         if (endpoint === '/worker-status') return send({ running: true });
+        if (endpoint === '/platform/branding') return send({ sidebar_logo_size: 'medium', version: 'none' });
+        if (/\/orgs\/[^/]+\/branding$/.test(endpoint)) return send({ show_name_in_header: true, header_logo_size: 'medium', header_name_size: 'medium' });
+        if (/\/orgs\/[^/]+\/logo$/.test(endpoint)) return send({ version: null, image_data_url: null });
         if (/\/(scans|archive-jobs)$/.test(endpoint)) return send([]);
         if (endpoint.endsWith('/documents/settings')) return send({ embedding_target: 'local:test', report_target: 'anthropic:fixture:prompt', effective_embedding: 'local', embedding_granted: false, report_granted: granted });
         if (endpoint.endsWith('/documents/settings/consent')) {

@@ -1,5 +1,25 @@
 # Project status and next steps
 
+## Current local check-in status - 24 December 2026
+
+| Scope | Current status |
+| --- | --- |
+| PostgreSQL target | PostgreSQL 19 is configured in CI and local Compose. |
+| Backend unit and integration tests | **2,199 passed** against PostgreSQL 19 with warnings treated as errors. |
+| Frontend checks | Lint, dependency guard, **648 tests**, production build and npm audit passed. |
+| Browser acceptance | Finding workflow (122 checks), evidence acceptance and worker-pool acceptance passed locally. |
+| Local change review | No blocking code-review issues found in the reviewed 14-file change set. |
+| Hosted CI | Not yet run for this local change set; the latest documented hosted result below is for the earlier `e39a669` commit. |
+| Remaining dependency finding | Python audit reports Pillow 13.0.0 / CVE-2026-137940; upstream has no patched release listed. No ignore was added. |
+| CI follow-up | Hosted CI is expected to report the dependency-audit job as failing until upstream publishes a Pillow fix; rerun the full matrix after upgrading. |
+
+The 14-file check-in covers PostgreSQL 19, patched frontend and Transformers dependencies,
+the long-suite authentication test helper, documentation, and browser harnesses.
+Unrelated local/editor and branding files, formatting-only changes, and the two
+deleted Copilot review files remain unstaged. The review files are still referenced
+by project documentation and need a separate disposition.
+
+
 ## Current delivery and next work - 19 December 2026
 
 | Scope | Current status |

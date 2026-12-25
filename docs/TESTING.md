@@ -1,5 +1,7 @@
 # Testing strategy and measured coverage
 
+Current PostgreSQL target: PostgreSQL 19 with pgvector. CI and local Compose use `pgvector/pgvector:pg19`; dated verification entries below retain the database versions used at the time.
+
 ## Stored Dashboard snapshots
 
 The snapshot increment adds PostgreSQL tests for cached reads without inventory

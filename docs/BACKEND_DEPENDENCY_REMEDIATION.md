@@ -1,5 +1,38 @@
 # Backend dependency remediation — 26 October 2026
 
+## Current audit follow-up - 24 December 2026
+
+The active CI and Compose database images target PostgreSQL 19. The frontend
+lockfile pins patched `parse5` 8.1.1 and `postcss-selector-parser` 7.1.8; lint,
+the dependency guard, 648 frontend tests, production build and npm audit pass.
+Optional embeddings pin Transformers 5.25.0, clearing CVE-2026-145808 from both
+Python manifest audits.
+
+### Pillow CVE-2026-137940: Moderate (CVSS v4 5.7)
+
+The advisory affects Pillow versions through 13.0.0 and lists no patched version.
+Its impact is availability only: ImageMath integer division or modulo can raise a
+hardware exception and terminate the process when a mode-I image contains
+`INT32_MIN` and the operation uses `-1`. The advisory rates attack vector Local,
+complexity High, attack requirements Present, and availability High; it reports
+no confidentiality or integrity impact. A crafted TIFF can supply the mode-I
+pixel data, but exploitation requires the vulnerable ImageMath operation to run.
+
+The application code uses Pillow `Image`/`ImageOps` for organization-logo
+normalization and has no `ImageMath` call. Review found no application path into
+the vulnerable operators. This lowers the identified application-specific
+exposure, but does not remove the vulnerable package or the CI finding. Both
+Python dependency-audit manifests continue to report Pillow 13.0.0. No audit
+ignore or version exception was added; update Pillow and rerun the full CI matrix
+when upstream publishes a fixed release.
+
+Verification on 24 December 2026: the complete backend unit and integration suite
+passed on PostgreSQL 19 (2,199 passed, warnings treated as errors). Frontend lint,
+dependency guard, 648 tests, production build and npm audit passed. Local browser
+acceptance and worker-pool checks passed. Hosted CI has not run for this change set;
+the backend dependency-audit job is expected to remain red on the unresolved Pillow
+advisory.
+
 Separate user-approved compatibility increment, following the Phase 4 local
 operations features. No new provider inference, consent, deployment or migration.
 This document supersedes the earlier audit-blocker status only to the extent
