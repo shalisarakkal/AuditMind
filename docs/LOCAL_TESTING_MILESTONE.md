@@ -1,5 +1,10 @@
 # Local-testing milestone — approved and closed
 
+Historical decision record. The braces exception below had a review/expiry date
+of 22 November 2026 and is not a current active waiver; no renewal is recorded.
+Later frontend audits report zero vulnerabilities. The current separate Pillow
+finding is recorded in [backend dependency remediation](BACKEND_DEPENDENCY_REMEDIATION.md).
+
 26 October audit update: the original braces-only decision below is unchanged.
 The `undici`/`zod` development findings were **fixed**, not accepted under that
 exception; see [audit resolution](DEPENDENCY_AUDIT_2026-10-26.md). Full and

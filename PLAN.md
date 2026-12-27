@@ -2,20 +2,20 @@
 
 PB-1.4: [organization-managed asset context](docs/ASSET_CONTEXT.md) is delivered in `39a6595` plus index follow-up `fd9a140`, with [all four hosted Linux checks passing](https://github.com/shalisarakkal/AuditMind/actions/runs/43789429856). The last documented local schema is 0062 (21 November); this status refresh did not verify the local database. The earlier PB-1.4 activation was at 0060. Existing context defaults remain Unassigned/Unknown.
 
-## Current delivery and next work - 19 December 2026
+## Current delivery and next work - 25 December 2026
 
 | Scope | Current status |
 | --- | --- |
 | Stage A reviewed native consolidation | Delivered and locally activated; separate default-off organization opt-in. Manual owner acceptance remains TODO/deferred. |
 | Stage B single-finding scanner-field publication | Delivered in `15ad820`; authorized Publish/Undo, retained snapshots, source/proof/lifecycle guards, atomic consumer invalidation and guarded UI. |
-| Hosted verification | PB-2.4 and the validated browser harness changes are in current `main` commit `e39a669`; [all four CI jobs passed in run 108](https://github.com/shalisarakkal/AuditMind/actions/runs/50429838554), including backend, frontend, browser and dependency audit. |
+| Hosted verification | Commit `06a5fb5` passed backend, frontend and browser jobs; [run 51707932883](https://github.com/shalisarakkal/AuditMind/actions/runs/51707932883) failed only in backend dependency audit on Pillow 13.0.0 / CVE-2026-137940. |
 | Local activation | Last documented local schema is `0062` (21 November). Its backup/inventory evidence is historical and was not rechecked in this status update; other installations require separate migration and activation checks. |
 | PB-1.3 remaining scope | Additional reviewed source mappings, group payload publication and automatic reconciliation remain future work. Bounded Stage A/B delivery does not close the entire backlog item. |
-| Current engineering item | PB-2.1 through PB-2.4 are delivered. No subsequent engineering milestone is approved; pilot, manual-acceptance, deployment/operations and capacity gates remain open or deferred. |
+| Current engineering item | PB-2.1 through PB-2.4 are delivered. No new implementation milestone is approved. PB-0.2 bounded pilot planning has resumed in the local [draft contract](docs/PILOT_CONTRACT.md); contract decisions and all deployment approvals remain open. |
 
-**Cleanup delivered:** roadmap/backlog/handoff now separate current Stage A/B delivery from historical checkpoints. The seven moderate frontend development-chain findings are remediated; full and production audits report zero vulnerabilities. Clean install, the reproduced security regression, real parser compatibility, 602 frontend tests, lint, TypeScript and isolated production build pass. See [dependency remediation and evidence](docs/FRONTEND_DEPENDENCY_REMEDIATION.md). Dependency cleanup `1eacedc` passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/43756657580). PB-1.4 passed its own exact-commit CI; this earlier run was not reused for the new feature.
+**Cleanup delivered:** the earlier seven moderate frontend development-chain findings were remediated. Current frontend CI passes all 648 tests, lint, the dependency guard, production build and npm audit. See [dependency remediation and evidence](docs/FRONTEND_DEPENDENCY_REMEDIATION.md). Dependency cleanup `1eacedc` passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/43756657580). PB-1.4 passed its own exact-commit CI; these earlier results are not substituted for current commit CI.
 
-**Retained holds:** Stage A manual acceptance, PB-0.2 pilot/customer approval, broader evidence-qualified scoring rollout, production deployment and SaaS load acceptance remain deferred. Status-aware scoring's approved default-On policy is separate. Current short-character search behavior remains unchanged. The project owner holds release/engineering/operations/security ownership; the local recovery rehearsal is complete.
+**Open holds:** Stage A manual acceptance; PB-0.2 customer/pilot launch approval; broader evidence-qualified scoring rollout; production deployment; and SaaS load acceptance remain open or deferred. Bounded PB-0.2 planning has resumed, but is not deployment approval. Status-aware scoring's approved default-On policy is separate. Current short-character search behavior remains unchanged. The project owner holds release/engineering/operations/security ownership; the local recovery rehearsal is complete.
 
 See [publication actions](docs/OBSERVATION_PUBLICATION_ACTIONS.md), [release gates](docs/RELEASE_READINESS.md) and [the product backlog](docs/PRODUCT_BACKLOG.md). Dated entries below retain their original checkpoint scope; they are historical evidence, not the current work queue. Earlier versions remain available in Git history.
 
@@ -23,7 +23,7 @@ See [publication actions](docs/OBSERVATION_PUBLICATION_ACTIONS.md), [release gat
 
 The dated entries below are retained as delivery evidence. Their then-pending work and then-current schema do not override the current delivery table. Original heading anchors are preserved.
 
-## Current next sequence - 19 December 2026
+## Historical next sequence - 19 December 2026
 
 1. PB-2.1 through PB-2.4 are delivered; commit `e39a669` passed all four hosted CI jobs in run 108.
 2. Resolve or explicitly retain PB-0.2 pilot approval, Stage A manual acceptance, deployment-specific operations/security gates, broader evidence-qualified scoring and SaaS load acceptance.
@@ -2674,11 +2674,37 @@ implemented now.
 User-approved deferrals (2026-10-22; scheduled-import addition 2026-10-27);
 not core Phase 3 release gates:
 
-- [ ] **Scheduled location-based imports:** user-defined schedule/time zone,
-  server-accessible source or local agent, least-privilege credentials/location
-  access, complete-file detection, retries/checkpoints and audit history. Reuse
-  exact-file policy; unattended jobs must not wait for a browser prompt. A browser
-  folder selection alone does not provide persistent server filesystem access.
+- [ ] **Scheduled document ingestion and reprocessing (deferred; design not
+  approved):** this enhancement has two distinct stages. **Source import** finds
+  eligible files at a configured source on a schedule and creates import jobs.
+  **Document digestion** extracts supported text, creates immutable document
+  versions, chunks and embeds them, then makes the completed version available
+  to retrieval. Manual upload already queues the processing stage; the scheduled
+  source discovery/import stage and unattended reprocessing controls are not
+  delivered.
+
+  For scheduled source import, define an explicit schedule and time zone; use a
+  server-accessible connector or a separately installed local agent with
+  least-privilege access; detect files that are complete; and support retries,
+  checkpoints, idempotency and an audit trail. Browser folder selection alone
+  does not grant persistent server access. Unattended jobs must not wait for a
+  browser prompt.
+
+  For digestion/reprocessing, specify what triggers a new immutable version
+  (new or changed file, explicit reprocess request, or approved model/parser
+  change), how unchanged files are skipped, and how partial/failed work is
+  surfaced. Never replace a published version in place. Do not automatically
+  retire or delete a document merely because it disappeared from a source;
+  require an explicit removal policy and preserve report snapshots/provenance.
+  Respect organization boundaries, document permissions, retention rules and
+  per-organization consent before sending text to an external embedding provider.
+
+  **Not included by implication:** periodic dashboard snapshot refresh, live
+  scanner/cloud connectors, standards-feed refresh, automatic source deletion,
+  or automatic publication of derived evidence. Source type/provider, cadence,
+  change detection, deletion policy, reprocessing triggers, resource limits,
+  operational ownership and rollout acceptance remain design decisions. See
+  [the product backlog](docs/PRODUCT_BACKLOG.md#scheduled-document-ingestion-and-reprocessing).
 
 - [ ] **Docker/container deployment:** review/update deployment packaging; build
   API and worker images; verify non-root permissions, secrets, network/health

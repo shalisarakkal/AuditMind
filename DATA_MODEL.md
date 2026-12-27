@@ -1,5 +1,17 @@
 # Data Model – AI Cyber Resilience Auditor
 
+## Current schema and publication status - 25 December 2026
+
+The latest documented local application schema is `0062` (21 November 2026); it
+has not been rechecked since. Reviewed native consolidation and guarded
+single-finding scanner-field publication were activated locally at schema `0058`
+with separate default-off organization policies. The migration `0053`-`0058`
+sections below retain their earlier design/activation checkpoints. Statements
+that publication storage was uncommitted, unavailable or unactivated describe
+those earlier checkpoints, not the current committed application. See
+[current status](docs/PROJECT_STATUS_AND_NEXT_STEPS.md) and
+[publication activation evidence](docs/OBSERVATION_PUBLICATION_ACTIONS.md).
+
 ## Reviewed imported-finding disposition (0050)
 
 `finding_suppressions` owns a versioned identity-scoped registry and minimal
@@ -54,7 +66,7 @@ bytes, sampling and omitted IDs) and per-finding `text_limits` (original/include
 byte counts and original SHA-256). Source rows are unchanged; schema version 2
 remains compatible. See [budget contract](docs/PHASE3_CLOSURE.md#budget-contract).
 
-Review synchronization (2026-10-22): This is a conceptual summary, not a complete schema dump. SQLAlchemy models and Alembic 0021 govern exact columns. Reports retain JSONB evidence/provenance and queued processing-target pins; keyed organization idempotency and the separate ai_usage ledger are implemented. Versioned knowledge documents/chunks/index jobs supersede legacy vector_id sketches.
+Review synchronization (2026-10-22): At that checkpoint, this was a conceptual summary, not a complete schema dump; SQLAlchemy models and Alembic 0021 governed exact columns. Reports retain JSONB evidence/provenance and queued processing-target pins; keyed organization idempotency and the separate ai_usage ledger are implemented. Versioned knowledge documents/chunks/index jobs supersede legacy vector_id sketches.
 See [current code review and release gates](docs/RELEASE_READINESS.md).
 
 ## 1. Overview
@@ -189,7 +201,7 @@ the consolidation foundation review for overlapping scopes and performance limit
 The foundation remains read-only; hosted CI must pass for the pushed checkpoint.
 
 
-## Migration 0053: internal consolidation visibility (not activated)
+## Historical migration 0053 checkpoint: internal consolidation visibility
 
 Findings gain nullable `consolidation_id` (current group),
 `consolidation_alias_id` (hidden alias only) and `consolidation_history_id`
@@ -240,7 +252,7 @@ provenance. The preview-only checkpoint did not add publication storage; the sub
 reserved storage increment is described below. See [contract and limits](docs/OBSERVATION_PAYLOAD_PREVIEW.md).
 
 
-## Stage B reserved publication storage — migration 0056
+## Historical Stage B reserved publication storage checkpoint — migration 0056
 
 Application source `2751c3b`; normal database activation remains deferred at
 0055. Four empty tables reserve minimal receipts, source-owned before/after
@@ -261,9 +273,10 @@ These rows confer no publication authority. Publish/Undo, feature opt-in,
 consumer/proof invalidation, lifecycle admission and UI remain future work.
 See [storage contract and verified review](docs/OBSERVATION_PUBLICATION_STORAGE.md).
 
-## Stage B private transaction admission — migration 0057
+## Historical Stage B private transaction admission checkpoint — migration 0057
 
-Local, uncommitted and unactivated. `organization_publication_settings` has an
+At this pre-integration checkpoint, the implementation was local and unactivated.
+`organization_publication_settings` has an
 organization-cascading UUID primary key, enabled=False and version=0 defaults,
 and a nonnegative-version constraint. It is separate from consolidation and
 scoring settings; its value alone cannot open the closed public writers.
@@ -282,7 +295,7 @@ lifecycle guards remain prerequisites for exposing an integrated publisher.
 See [core contract and targeted verification](docs/OBSERVATION_PUBLICATION_TRANSACTIONS.md).
 
 
-## Stage B consumer fences (0058, not activated)
+## Historical Stage B consumer-fence checkpoint — migration 0058, before activation
 
 `organization_publication_revisions` stores the monotonic organization consumer
 epoch. Private effective Publish/Undo transactions advance it atomically with

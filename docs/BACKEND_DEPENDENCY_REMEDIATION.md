@@ -1,6 +1,6 @@
 # Backend dependency remediation — 26 October 2026
 
-## Current audit follow-up - 24 December 2026
+## Current audit follow-up - 25 December 2026
 
 The active CI and Compose database images target PostgreSQL 19. The frontend
 lockfile pins patched `parse5` 8.1.1 and `postcss-selector-parser` 7.1.8; lint,
@@ -29,9 +29,12 @@ when upstream publishes a fixed release.
 Verification on 24 December 2026: the complete backend unit and integration suite
 passed on PostgreSQL 19 (2,199 passed, warnings treated as errors). Frontend lint,
 dependency guard, 648 tests, production build and npm audit passed. Local browser
-acceptance and worker-pool checks passed. Hosted CI has not run for this change set;
-the backend dependency-audit job is expected to remain red on the unresolved Pillow
-advisory.
+acceptance and worker-pool checks passed. Exact-commit hosted CI completed on
+25 December in [run 51707932883](https://github.com/shalisarakkal/AuditMind/actions/runs/51707932883):
+backend, frontend and browser jobs passed; the backend dependency-audit job failed
+on this Pillow finding. The optional-embeddings audit step was skipped after the
+core manifest audit failed; a local audit of both manifests also found only this
+Pillow advisory. Rerun both manifests and the full CI matrix after an upstream fix.
 
 Separate user-approved compatibility increment, following the Phase 4 local
 operations features. No new provider inference, consent, deployment or migration.

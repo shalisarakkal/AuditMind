@@ -1,19 +1,54 @@
 # AuditMind Product Backlog
 
-## Current delivery and next work - 19 December 2026
+## Current delivery and next work - 25 December 2026
 
 | Scope | Current status |
 | --- | --- |
 | Stage A reviewed native consolidation | Delivered and locally activated; separate default-off organization opt-in. Manual owner acceptance remains TODO/deferred. |
 | Stage B single-finding scanner-field publication | Delivered in `15ad820`; authorized Publish/Undo, retained snapshots, source/proof/lifecycle guards, atomic consumer invalidation and guarded UI. |
-| Hosted verification | Current `main` commit `e39a669`, including PB-2.4 and validated browser harness updates, passed [all four CI jobs in run 108](https://github.com/shalisarakkal/AuditMind/actions/runs/50429838554). |
+| Hosted verification | Commit `06a5fb5` passed backend, frontend and browser jobs; [run 51707932883](https://github.com/shalisarakkal/AuditMind/actions/runs/51707932883) failed only in backend dependency audit on Pillow 13.0.0 / CVE-2026-137940. |
 | Local activation | Last documented local schema is `0062` (21 November). Its backup/inventory evidence is historical and was not rechecked in this status update; other installations require separate migration and activation checks. |
 | PB-1.3 remaining scope | Additional reviewed source mappings, group payload publication and automatic reconciliation remain future work. Bounded Stage A/B delivery does not close the entire backlog item. |
-| Current engineering item | PB-2.1 through PB-2.4 are delivered. No subsequent engineering milestone is approved; pilot, manual-acceptance, deployment/operations and capacity gates remain open or deferred. |
+| Current engineering item | PB-2.1 through PB-2.4 are delivered. No new implementation milestone is approved. PB-0.2 bounded pilot planning has resumed in a local [draft contract](PILOT_CONTRACT.md); contract decisions and all deployment approvals remain open. |
 
-**Cleanup delivered:** roadmap/backlog/handoff now separate current Stage A/B delivery from historical checkpoints. The seven moderate frontend development-chain findings are remediated; full and production audits report zero vulnerabilities. Clean install, the reproduced security regression, real parser compatibility, 602 frontend tests, lint, TypeScript and isolated production build pass. See [dependency remediation and evidence](FRONTEND_DEPENDENCY_REMEDIATION.md). Dependency cleanup `1eacedc` passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/43756657580). PB-1.4 passed its own exact-commit CI; this earlier run was not reused for the new feature.
+**Cleanup delivered:** the earlier seven moderate frontend development-chain findings were remediated. Current frontend CI passes all 648 tests, lint, the dependency guard, production build and npm audit. See [dependency remediation and evidence](FRONTEND_DEPENDENCY_REMEDIATION.md). Dependency cleanup `1eacedc` passed [all four hosted Linux jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/43756657580). PB-1.4 passed its own exact-commit CI; these earlier results are not substituted for current commit CI.
 
-**Retained holds:** Stage A manual acceptance, PB-0.2 pilot/customer approval, broader evidence-qualified scoring rollout, production deployment and SaaS load acceptance remain deferred. Status-aware scoring's approved default-On policy is separate. Current short-character search behavior remains unchanged. The project owner holds release/engineering/operations/security ownership; the local recovery rehearsal is complete.
+**Open holds:** Stage A manual acceptance; PB-0.2 customer/pilot launch approval; broader evidence-qualified scoring rollout; production deployment; and SaaS load acceptance remain open or deferred. Bounded PB-0.2 planning has resumed, but is not deployment approval. Status-aware scoring's approved default-On policy is separate. Current short-character search behavior remains unchanged. The project owner holds release/engineering/operations/security ownership; the local recovery rehearsal is complete.
+
+## Scheduled document ingestion and reprocessing
+
+**Status:** Deferred enhancement; not an implementation commitment. The
+terminology and boundaries below clarify the older “scheduled location-based
+imports” backlog entry in [PLAN.md](../PLAN.md#future-phase--deferred-delivery).
+
+This feature has two stages that must not be conflated:
+
+1. **Scheduled source import** discovers eligible files from a configured,
+   server-accessible source on a schedule and creates import jobs. The source
+   could be reached by a supported connector or a separately installed local
+   agent; no source/provider has been selected. A browser folder picker does not
+   give the server persistent access.
+2. **Document digestion** processes a file into a versioned retrieval artifact:
+   extract supported text, create an immutable document version, chunk and
+   embed it, then expose it to retrieval when processing succeeds. Manual
+   uploads already queue document processing. The scheduled discovery/import
+   stage and unattended reprocessing controls are not delivered.
+
+**Required design decisions before implementation:** schedule/time zone and
+limits; supported source and credentials; complete-file/change detection and
+idempotency; retry/checkpoint behavior; triggers for new versions and explicit
+reprocessing (including parser/model changes); handling of unchanged, failed,
+or source-missing files; audit visibility; retention and resource limits; and
+operational ownership. Published versions must remain immutable. A missing
+source file must not silently retire or delete its document. Existing report
+snapshots and provenance must remain stable. Tenant access, document
+permissions, retention, and external-embedding consent continue to apply.
+
+This item does **not** mean scheduled dashboard snapshot refresh, scheduled
+scanner/cloud connector sync, standards-feed refresh, automatic source deletion,
+or automatic publication of derived evidence. It does not select a provider,
+cadence, deletion policy, or deployment method. Those require explicit design
+and acceptance.
 
 See [publication actions](OBSERVATION_PUBLICATION_ACTIONS.md), [release gates](RELEASE_READINESS.md) and [the product backlog](PRODUCT_BACKLOG.md). Dated entries below retain their original checkpoint scope; they are historical evidence, not the current work queue. Earlier versions remain available in Git history.
 

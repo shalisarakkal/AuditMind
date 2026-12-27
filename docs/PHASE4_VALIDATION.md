@@ -1,5 +1,16 @@
 # Phase 4 remediation workflow validation
 
+## Latest exact-commit CI - 25 December 2026
+
+Commit `06a5fb5` passed hosted backend, frontend and browser jobs; the backend
+dependency-audit job failed on Pillow 13.0.0 / CVE-2026-137940 in
+[run 51707932883](https://github.com/shalisarakkal/AuditMind/actions/runs/51707932883).
+The full local backend suite passed 2,199 tests on PostgreSQL 19 with warnings
+treated as errors. Frontend lint, dependency guard, 648 tests, production build
+and npm audit passed; browser and worker-pool acceptance passed locally and
+hosted. The current advisory lists no fixed Pillow release. Rerun the Python
+audits and full CI matrix after upgrading to a fixed version.
+
 20 November PB-2.1 local gate: [open-finding remediation proof review](REMEDIATION_PROOF.md) passed the full backend suite (**2,193 passed in 4,963.20 seconds**, `--require-postgres -W error`, zero skips) and full frontend suite (**641 tests across 71 files**). Installed Chrome passed **122 full finding-workflow checks**; evidence/pilot and worker-pool acceptance also passed. Production build/TypeScript, lint, dependency guards, Python and npm dependency audits, tracked-secret guard and the high-severity Bandit gate passed. npm audit reports zero vulnerabilities. Exact-commit hosted CI passed [all four jobs](https://github.com/shalisarakkal/AuditMind/actions/runs/44825416468). The local demo is activated at schema 0062 after a verified backup; other deployment targets remain separate. Earlier entries retain their dated checkpoint scope.
 
 16 November PB-1.5 local gate: versioned catalogs and reviewed category mappings passed the recorded local focused/full checks. Exact-commit Linux CI passed [run 43906412468](https://github.com/shalisarakkal/AuditMind/actions/runs/43906412468), and migration 0061 was activated locally before the subsequent PB-2.1 migration 0062. These scopes are not additive; older entries below are historical.

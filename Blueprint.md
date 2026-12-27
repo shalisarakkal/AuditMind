@@ -3,7 +3,7 @@
 Review synchronization (2026-10-22): The diagram includes proposed OAuth/SSO, connector and standalone AI routes. These are not a runtime API inventory. Use asynchronous report jobs for AI; dashboard scoring stays deterministic.
 See [current code review and release gates](docs/RELEASE_READINESS.md).
 
-Current release decision (2026-10-21): this document's original Claude-backed
+Release decision recorded on 2026-10-21: this document's original Claude-backed
 `/risk/score` examples are superseded. That endpoint and dashboard scoring remain
 deterministic; Claude/RAG assessments run as report jobs and retain a separate
 rule-based baseline. Phase 3a local report generation ships separately. Shared

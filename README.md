@@ -1,6 +1,6 @@
 # AuditMind AI
 
-Latest verified committed code baseline: `e39a669` on `main`; [all four hosted CI jobs passed](https://github.com/shalisarakkal/AuditMind/actions/runs/50429838554). PB-2.1 remediation proof, PB-2.2 workflow transitions, PB-2.3 remediation work queues, and PB-2.4 in-app risk-review reminders are delivered. PB-2.4 passed focused backend/frontend validation and the 122-check browser acceptance before its exact-commit hosted CI run. The last documented local database activation was schema 0062 on 21 November; it was not rechecked in this status update. See [current status and next work](docs/PROJECT_STATUS_AND_NEXT_STEPS.md). Earlier delivery and migration checkpoints are documented below and in the linked feature records.
+Latest committed baseline: `06a5fb5` on `main`. [Hosted CI run 51707932883](https://github.com/shalisarakkal/AuditMind/actions/runs/51707932883) passed backend, frontend, and browser jobs; the backend dependency-audit job failed on Pillow 13.0.0 / CVE-2026-137940. The advisory lists no patched version, so no audit ignore was added. PB-2.1 through PB-2.4 remain delivered. The last documented local database activation was schema 0062 on 21 November and has not been rechecked. See [current status and next work](docs/PROJECT_STATUS_AND_NEXT_STEPS.md). Earlier delivery and migration checkpoints are documented below and in the linked feature records.
 
 
 Current-risk scoring: [verified status-aware policy and Dashboard tabs](docs/STATUS_AWARE_SCORING.md).
@@ -22,7 +22,8 @@ Optional [stored Dashboard snapshots](docs/DASHBOARD_SNAPSHOTS.md) provide
 scheduled background refresh and a per-organization Refresh dashboard action,
 with live evidence-validity checks, a one-hour Platform default and optional
 organization-admin interval overrides. Run migrations through the current head
-before using the updated worker; the local application is currently at schema 0062.
+before using the updated worker. The local application schema was last documented
+at 0062 on 21 November 2026; that database state has not been rechecked since.
 
 Background processing: [worker configuration and current rollout hold](docs/WORKER_POOL.md).
 Keep normal/demo processing serial while validating single-organization use.

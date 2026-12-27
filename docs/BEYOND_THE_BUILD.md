@@ -8,12 +8,13 @@ are authoritative for committed scope and delivery state. Capabilities below
 must not be described as missing or release-ready without checking those records
 and the implementation.
 
-The latest verified committed code baseline is `e39a669` on `main`; all four
-hosted CI jobs passed in [run 108](https://github.com/shalisarakkal/AuditMind/actions/runs/50429838554).
-PB-2.4 in-app risk-review reminders and the validated browser harness updates
-are included in that commit. Focused local tests and the 122-check browser
-acceptance also passed. These checks do not close pilot, deployment, production
-operations, or capacity gates.
+The latest committed baseline is `06a5fb5` on `main`. [Hosted CI run
+51707932883](https://github.com/shalisarakkal/AuditMind/actions/runs/51707932883)
+passed backend, frontend and browser jobs; backend dependency audit failed on
+Pillow 13.0.0 / CVE-2026-137940. The advisory lists no patched version. PB-2.1
+through PB-2.4 remain delivered. The full local backend suite passed 2,199 tests,
+and frontend/browser checks passed locally. Engineering checks do not close pilot,
+deployment, production operations, or capacity gates.
 
 ## Capabilities already present
 
@@ -40,12 +41,15 @@ and [Phase 3 closure](PHASE3_CLOSURE.md) for implementation scope.
 
 ## Immediate work and open decisions
 
-PB-2.4 is delivered and verified in hosted CI. It provides idempotent
-per-recipient in-app reminders, visible overdue acceptances, authorized review,
+PB-2.4 is delivered and its hosted backend, frontend and browser jobs pass. It
+provides idempotent per-recipient in-app reminders, visible overdue acceptances, authorized review,
 no automatic extension or renewal, and observable failures. Email remains
 deferred until notification preferences and delivery operations are designed.
-No subsequent engineering milestone is approved; the next action is to resolve
-or explicitly retain the open release gates.
+No new implementation milestone is approved. The immediate product activity is
+to complete and review the bounded PB-0.2 synthetic-data
+[pilot contract](PILOT_CONTRACT.md); this planning draft does not authorize pilot
+deployment. The Python dependency audit
+remains a separate CI failure until Pillow publishes a fix.
 
 Other open work is not automatically part of the next engineering milestone:
 
@@ -54,7 +58,8 @@ Other open work is not automatically part of the next engineering milestone:
 - Stage A manual owner acceptance remains deferred.
 - PB-0.2 pilot/customer approval, deployment-target decisions, production
   operations/security evidence, and SaaS capacity acceptance remain release
-  gates.
+  gates. The local [contract draft](PILOT_CONTRACT.md) says planning resumed; its
+  decisions remain open and it authorizes neither participants nor deployment.
 
 Do not treat local activation or green CI as customer, pilot, or production
 acceptance. The [release-readiness record](RELEASE_READINESS.md) describes the

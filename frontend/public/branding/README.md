@@ -1,5 +1,12 @@
 # Replaceable product branding
 
+Only `product-logo.svg` and `favicon.svg` are referenced as active product
+branding assets. The current worktree also contains untracked PNG/ICO files, a
+web manifest and a `tmp/` directory under this public path. Those files are not
+used by the app's current branding references; move variants outside
+`frontend/public` before packaging, or review/approve and wire any intended asset
+through an explicit change.
+
 Replace `product-logo.svg` with a trusted, approved SVG **using that exact name**.
 It is the complete product logo/wordmark: the application does not add separate
 AuditMind text beside it. Sign-in/register and sidebar use this asset; the

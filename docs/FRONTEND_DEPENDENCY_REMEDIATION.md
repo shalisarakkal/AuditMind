@@ -1,6 +1,11 @@
 # Frontend dependency remediation - 15 November 2026
 
-Local implementation and compatibility verification are complete. Exact-commit hosted CI is the post-push delivery gate for this increment; the earlier successful `15ad820` CI applies to the preceding application delivery only. Consult this increment's Actions run for its delivery result.
+Local implementation and compatibility verification are complete. The later
+exact-commit CI for `06a5fb5` passed the frontend job (lint, security guard, all
+648 tests, production build and npm audit); see [run 51707932883](https://github.com/shalisarakkal/AuditMind/actions/runs/51707932883).
+The separate backend dependency-audit failure in that run is the Pillow finding
+documented in [backend remediation](BACKEND_DEPENDENCY_REMEDIATION.md), not one
+of the frontend findings resolved here.
 
 ## Finding and reproduced failure
 

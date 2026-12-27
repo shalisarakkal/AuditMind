@@ -2,6 +2,16 @@
 
 Current PostgreSQL target: PostgreSQL 19 with pgvector. CI and local Compose use `pgvector/pgvector:pg19`; dated verification entries below retain the database versions used at the time.
 
+## Latest exact-commit CI - 25 December 2026
+
+Commit `06a5fb5` passed hosted backend, frontend and browser jobs in
+[run 51707932883](https://github.com/shalisarakkal/AuditMind/actions/runs/51707932883).
+The backend dependency-audit job failed on Pillow 13.0.0 / CVE-2026-137940;
+the current advisory lists no patched release. The complete local backend suite
+passed 2,199 tests with warnings treated as errors; frontend checks and browser
+acceptance passed locally. Rerun both Python manifest audits and the full CI matrix
+after upgrading to a fixed Pillow release.
+
 ## Stored Dashboard snapshots
 
 The snapshot increment adds PostgreSQL tests for cached reads without inventory

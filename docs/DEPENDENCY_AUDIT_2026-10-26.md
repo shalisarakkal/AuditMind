@@ -1,15 +1,18 @@
 # Dependency audit — 26 October 2026
 
-Latest user-approved remediation: core/dev requirements, optional embeddings
-requirements and installed-environment audits now report **no known
-vulnerabilities**, and `pip check` reports no conflicts. PyJWT replaces
+At the 26 October 2026 checkpoint, the latest user-approved remediation showed
+no known vulnerabilities in core/dev requirements, optional embeddings
+requirements and the installed environment. `pip check` reported no conflicts.
+PyJWT replaces
 python-jose/ecdsa; the framework/async/multipart/tooling and optional model runtime
 pins were compatibility-upgraded. No advisory ignore or risk waiver added.
 See [precise versions and test evidence](BACKEND_DEPENDENCY_REMEDIATION.md).
 The failing backend audit described below is historical, not the current scan.
 Final compatibility acceptance: 1,238 full PostgreSQL tests (warnings as errors),
 376 frontend tests, lint/build/TypeScript and 39 Chrome workflow checks passed;
-six Documents grouped checks are separate. Hosted CI remains unverified.
+six Documents grouped checks are separate. Hosted CI for that checkpoint had not
+yet run. Current exact-commit CI and the unresolved Pillow finding are recorded in
+[backend dependency remediation](BACKEND_DEPENDENCY_REMEDIATION.md).
 
 Historical intermediate backend audit (subsequently resolved above): a
 `pip-audit -r requirements-dev.txt`

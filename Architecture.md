@@ -30,7 +30,7 @@ Dashboard reads do not run full inventory scans. Deterministic deductions/weight
 saved reports and independent `/risk/score` snapshots retain their contracts.
 See [background evaluation and safe invalidation](docs/BACKGROUND_EVIDENCE_EVALUATION.md).
 
-## Current release decision — 2026-10-21
+## Release decision recorded — 2026-10-21
 
 Core Phase 3 keeps `/risk/score` and dashboard scores deterministic. Claude/RAG
 assessments run through asynchronous reports, preserving the captured baseline
