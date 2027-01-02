@@ -1,4 +1,4 @@
-# Historical workspace code review - 10 November 2026
+# Current workspace code review - 10 November 2026
 
 Historical scope note: on 11 November the user authorized inclusion of the
 second worktree. The subsequent [durable-review integration](ABSENCE_REVIEW_RELEASE_REVIEW.md)

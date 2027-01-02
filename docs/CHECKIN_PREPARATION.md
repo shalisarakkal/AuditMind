@@ -1,10 +1,6 @@
 # Check-in preparation — 26 October 2026
 
-Historical preparation record for the October check-ins. Its commit/push
-authorizations and next-action text below do not describe the current `main`
-state; see [current project status](PROJECT_STATUS_AND_NEXT_STEPS.md).
-
-## Historical branding/auth/password handoff
+## Current branding/auth/password handoff
 
 The user approved both scoped check-in and push, followed by hosted CI verification.
 Groups are explicitly staged by path, never `git add .`:

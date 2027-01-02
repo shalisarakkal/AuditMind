@@ -1,13 +1,12 @@
 # Release readiness and code review
 
-## Latest code verification - 25 December 2026
+## Latest code verification - 19 December 2026
 
-Current `main` commit `06a5fb5` passed hosted backend, frontend and browser jobs;
-[run 51707932883](https://github.com/shalisarakkal/AuditMind/actions/runs/51707932883)
-failed the backend dependency-audit job on Pillow 13.0.0 / CVE-2026-137940.
-The full local backend suite passed 2,199 tests; frontend and browser acceptance
-passed locally and hosted. PB-2.3 work queues and PB-2.4 risk-review reminders
-remain delivered. This verifies engineering checks for that commit; it does not close pilot,
+Current `main` commit `e39a669` passed all four hosted CI jobs in
+[run 108](https://github.com/shalisarakkal/AuditMind/actions/runs/50429838554).
+The local full finding-workflow browser acceptance passed 122 checks. PB-2.3
+work queues and PB-2.4 risk-review reminders are in the tested commit history.
+This verifies the current code at that commit; it does not close pilot,
 deployment, production security, operations, live-provider or SaaS-capacity
 gates.
 
@@ -42,7 +41,7 @@ records historical review decisions; it alone does not suppress findings.
 CI uses preinstalled stable Chrome on Ubuntu 24.04. This is engineering evidence,
 not pilot, production, live-AI or SaaS-load acceptance.
 
-## Release-gate checklist - reconciled 25 December 2026
+## Release-gate checklist - last reconciled 11 November 2026
 
 This is the current PB-0.1 reconciliation; dated baseline evidence remains below. Checkpoints below retain their original
 dates; old statements such as "not pushed", "frontend stopped" or "CI pending"
@@ -86,7 +85,7 @@ not a failed test or automatically part of the next release.
 
 | Gate | Status | Execution owner / approval authority (roles held by project owner) | Required evidence and next action |
 | --- | --- | --- | --- |
-| G-01: reviewed code and correctness CI | `06a5fb5`: backend, frontend and browser passed; dependency audit failed on the documented Pillow finding | Engineering / project release owner | [run 51707932883](https://github.com/shalisarakkal/AuditMind/actions/runs/51707932883). Rerun dependency audit and full CI after an upstream Pillow fix; engineering CI does not grant production sign-off. |
+| G-01: reviewed code and correctness CI | Current `main` commit `b2a6b71` verified in all four hosted jobs | Engineering / project release owner | [run 50396929173](https://github.com/shalisarakkal/AuditMind/actions/runs/50396929173); historical PB-1.3 runs remain linked below. Bounded engineering verification does not grant production sign-off. |
 | G-02: release acceptance | Open | Project release owner / project release owner | Ownership is confirmed. Record release scope, risk dispositions and the release decision. The 23 October local-testing sign-off does not approve production. |
 | G-03: backup, restore and worker recovery | Local rehearsal verified; intended-deployment acceptance open | Operations with engineering support / project release owner | PB-0.3 passed ten synthetic operational checks plus five unit checks, using separate source/restore databases in a disposable cluster. Exact table/file checks, migration compatibility and real interrupted-job recovery pass. Select/validate actual deployment backup, secrets/roles, scale and approved recovery goals. [Evidence](RECOVERY_REHEARSAL.md). |
 | G-04: deployment and migration operations | Open; target undecided | Operations / project release owner | Select hosting/runtime identities; validate migrations, rollback, readiness and startup on the intended target. No hosting resource is selected or deployed here. |
@@ -107,7 +106,7 @@ gates when the capability enters the agreed release scope.
 
 | Item | Current disposition | Owner / approval authority (roles held by project owner) | Evidence or next action |
 | --- | --- | --- | --- |
-| Customer pilot contract (PB-0.2) | Planning resumed; [local draft v0.1](PILOT_CONTRACT.md), all material decisions still open | Product acceptance owner with operations / project release owner | Complete the contract: outcomes, audience/roles, target and stage order, allowed data/workflows, exclusions, retention, support, recovery, stop criteria and approvals. Draft limits data to synthetic and does not authorize deployment or participants. |
+| Customer pilot contract (PB-0.2) | User-deferred; decision record not yet approved | Product acceptance owner with operations / project release owner | Complete and approve the bounded pilot contract below: audience/roles, target environment, allowed data and workflows, excluded features, data handling/retention, support/incident path, success/stop criteria and approvals. Synthetic tests are engineering evidence, not customer acceptance. |
 | Broader evidence-qualified scoring | Deferred; default-off retained | Product acceptance owner and evidence reviewer / authorized org admin plus release owner for broader rollout | Representative real-evidence review, workload acceptance and explicit rollout decision. Software tests do not establish evidence quality or default-on approval. |
 | Live AI/provider/model acceptance | Not approved | Engineering and security / release owner and authorized org approver | Separate account/model, pricing/budget, context/output-quality, data-processing and consent acceptance. No inference/provider change is authorized here. See PHASE3_CLOSURE.md and PHASE3_OPERATIONS.md. |
 | SaaS/parallel-worker rollout | Held; normal local operation is one slot | Engineering and operations / project release owner | Validate platform controls, representative cross-tenant load, resource bounds and recovery. Two-slot tests do not prove 32/1,000-job capacity. See WORKER_POOL.md and SAAS_JOB_SCALING.md. |
@@ -117,11 +116,10 @@ gates when the capability enters the agreed release scope.
 
 ### PB-0.2 pilot-readiness contract: decisions required to close the gate
 
-The pilot-readiness gate is **not closed**. Bounded planning has resumed in the
-local [draft contract](PILOT_CONTRACT.md); the contract and target-specific
-decisions below still require owner review and approval. No pilot deployment or
-participant access is authorized. Unknowns are intentionally left for owner
-input rather than inferred from local tests or the product roadmap.
+The pilot-readiness gate is **not closed**. PB-0.2 remains deferred until the
+project owner approves a bounded contract with the following recorded decisions.
+Unknowns are intentionally left for owner input rather than inferred from local
+tests or the product roadmap.
 
 | Decision | Required record before PB-0.2 closes |
 | --- | --- |
@@ -151,9 +149,9 @@ or any data source omitted from the contract.
 
 The **isolated backup/restore and worker-recovery rehearsal (PB-0.3)** is complete
 for its local synthetic scope; [results and unresolved deployment gates](RECOVERY_REHEARSAL.md)
-are recorded. PB-0.2 bounded planning has resumed in the local draft contract;
-the next step is to complete and review its open decisions. Live AI, broader
-scoring and SaaS work remain held unless separately approved.
+are recorded. The next decision is whether to resume PB-0.2 and fill/approve the
+pilot contract above. Live AI, broader scoring and SaaS work remain held unless
+separately approved.
 
 PB-0.1 is closed as a checklist/ownership reconciliation: open gates have an
 accountable person, evidence requirements, authority, status and next action.

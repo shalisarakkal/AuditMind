@@ -11,11 +11,6 @@ date UI and Docker/container staging are deferred to Future. See
 
 **Status reviewed:** 2026-10-22.
 
-This is a dated Phase 3 design/acceptance record, not the current repository
-delivery status. Use [project status](docs/PROJECT_STATUS_AND_NEXT_STEPS.md) and
-[release readiness](docs/RELEASE_READINESS.md) for commit `06a5fb5` and its latest
-hosted CI results.
-
 Closure follow-up: [PHASE3_CLOSURE.md](docs/PHASE3_CLOSURE.md) is the current
 technical/open/deferred matrix. Input budgets and omission provenance are
 implemented under audit-evidence-v3; new target approval is required. Prior v2
@@ -84,11 +79,11 @@ is now a Future-phase deliverable, not a core Phase 3 gate. This is not full Pha
 
 ## Feature-development record — 2026-10-08
 
-### Requested work and stage at the 8 October 2026 checkpoint
+### Requested work and current stage
 
 The user requested: **complete document ingestion, retrieval, and evidence provenance**. Other Phase 3 requirements remain separate unless directly needed by this feature.
 
-**Stage at that checkpoint:** architecture approved; entering implementation, beginning with runtime and source verification. The statements below about implementation not yet performed and pre-existing uncommitted Phase 3 work describe the 8 October checkpoint, not current source state.
+**Current stage:** architecture approved; entering implementation, beginning with runtime and source verification. No implementation changes, dependency installations, model downloads, migrations, or test runs have been performed for this feature yet. Existing uncommitted Phase 3 implementation must be preserved and built upon.
 
 ### Agreed development workflow
 
@@ -178,14 +173,6 @@ Source checks in this session: the official [NIST Cybersecurity Framework](https
 ### Deferred backlog — additional standards and evidence sources
 
 **Decision, 2026-10-08:** the user requested that these additional capabilities be documented for a later phase. They are deferred beyond Phase 3, not Phase 3 completion blockers. Scheduling and implementation design remain unapproved; no new phase number is assigned. See also the deferred backlog in [PLAN.md](PLAN.md#deferred-backlog--standards-and-evidence-expansion-after-phase-3).
-
-**Terminology clarification, 2026-12-27:** “scheduled document ingestion” means
-scheduled discovery/import from a configured source; “document digestion” means
-processing an available file into a versioned, chunked, embedded retrieval
-artifact. Manual uploads already queue digestion. Scheduled source import and
-unattended reprocessing are separate deferred work; this does not refer to
-dashboard snapshot refresh or scheduled vulnerability-feed refresh. See the
-[detailed backlog definition](docs/PRODUCT_BACKLOG.md#scheduled-document-ingestion-and-reprocessing).
 
 Keep CIS/NIST/ISO as the Phase 3 baseline and introduce additional sources in layers rather than enabling every framework for every organization. The following table inventories the deferred candidates; exact editions, licensing, acquisition, and applicability still require verification. Additional NIST catalogs mean expansion beyond whichever NIST baseline is approved for Phase 3, not deferral of NIST support itself. Basic organization-policy text/Markdown ingestion and report provenance remain in Phase 3; structured operational-evidence collection and evaluation are deferred.
 

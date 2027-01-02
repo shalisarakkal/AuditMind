@@ -3,20 +3,13 @@
 PB-0.3, 5 November 2026. This is local operational evidence, not production,
 customer-pilot, hosting, live-AI or recovery-SLA approval.
 
-Status follow-up, 25 December 2026: PB-0.2 bounded synthetic-data contract
-planning has resumed in the local [draft](PILOT_CONTRACT.md). Pilot preparation
-in this rehearsal record refers to deployment/operational acceptance, which
-remains open; the local recovery rehearsal does not close those target-specific
-gates.
-
 ## Scope and ownership
 
 The project owner/user confirmed release, engineering, operations and security
 ownership on 5 November. PB-0.1 checklist/ownership reconciliation is complete;
 the remaining release decisions are tracked in
 [release readiness](RELEASE_READINESS.md#baseline-and-operational-gates).
-PB-0.2 pilot launch approval, broader scoring and SaaS rollout remain open or
-deferred; bounded contract planning is tracked separately in the current status.
+PB-0.2 pilot preparation, broader scoring and SaaS rollout remain deferred.
 Current search behavior is unchanged.
 
 The harness initializes a new loopback-only PostgreSQL cluster on a free local
